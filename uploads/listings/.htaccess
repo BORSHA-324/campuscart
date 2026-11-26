@@ -1,0 +1,23 @@
+# Uploaded files are data, never code.
+Options -Indexes -ExecCGI
+
+# Turn off PHP for this folder (covers mod_php used by XAMPP)
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+# Deny everything, then allow only image files
+<FilesMatch ".*">
+    Require all denied
+</FilesMatch>
+<FilesMatch "(?i)\.(jpe?g|png|webp|gif)$">
+    Require all granted
+</FilesMatch>
+
+# Serve images with nosniff so browsers never treat them as scripts
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>

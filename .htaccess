@@ -1,0 +1,22 @@
+# CampusCart - Apache rules for the project root.
+# XAMPP serves everything inside htdocs, so we must block files that are not pages.
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block hidden files and folders (.env, .git, .htaccess, ...)
+    RewriteRule (^|/)\. - [F,L]
+
+    # Block internal folders that must never be opened in a browser
+    RewriteRule ^(config|classes|controllers|includes|sql|vendor|docs)(/|$) - [F,L]
+
+    # Block project metadata files
+    RewriteRule ^(composer\.(json|lock)|README\.md|AI_LOG\.md)$ - [F,L]
+</IfModule>
+
+# Fallback if mod_rewrite is disabled
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
