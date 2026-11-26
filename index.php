@@ -2,10 +2,20 @@
 /*
  * TEMPORARY Phase 1 environment check.
  * This page is replaced by the real CampusCart homepage in a later phase.
- * It only reads local server facts; it does not touch the database yet.
+ * It reads local server facts and checks the database connection.
  */
 
 declare(strict_types=1);
+
+require __DIR__ . '/includes/bootstrap.php';
+
+try {
+    $pdo = Database::connection();
+    $databaseOk = str_contains((string) $pdo->query('SELECT @@SESSION.sql_mode')->fetchColumn(), 'STRICT_ALL_TABLES')
+        && count((new Category($pdo))->getAll()) > 0;
+} catch (RuntimeException $e) {
+    $databaseOk = false;
+}
 
 $checks = [
     'PHP 8.2 or newer'          => version_compare(PHP_VERSION, '8.2.0', '>='),
@@ -15,6 +25,7 @@ $checks = [
     'mbstring extension'        => extension_loaded('mbstring'),
     '.env file present'         => is_file(__DIR__ . '/.env'),
     'uploads/listings writable' => is_writable(__DIR__ . '/uploads/listings'),
+    'Database (strict mode, schema imported)' => $databaseOk,
 ];
 
 $allPassed = !in_array(false, $checks, true);

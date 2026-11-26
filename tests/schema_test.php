@@ -16,29 +16,10 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-// --- Minimal .env reader (Phase 3 replaces this with the shared config loader) ---
-$env = [];
-$envFile = is_file(__DIR__ . '/../.env') ? __DIR__ . '/../.env' : __DIR__ . '/../.env.example';
-foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
-    $line = trim($line);
-    if ($line === '' || $line[0] === '#' || !str_contains($line, '=')) {
-        continue;
-    }
-    [$key, $value] = explode('=', $line, 2);
-    $env[trim($key)] = trim($value);
-}
+require_once __DIR__ . '/../includes/bootstrap.php';
 
-$pdo = new PDO(
-    sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
-        $env['DB_HOST'] ?? '127.0.0.1', $env['DB_PORT'] ?? '3306', $env['DB_NAME'] ?? 'campuscart'),
-    $env['DB_USER'] ?? 'root',
-    $env['DB_PASS'] ?? '',
-    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
-);
-
-// XAMPP's MariaDB is not in strict mode by default. The application will set
-// strict mode on every connection (Phase 3), so the tests do the same.
-$pdo->exec("SET SESSION sql_mode = 'STRICT_ALL_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'");
+// Same connection the application uses (strict SQL mode is set by Database).
+$pdo = Database::connection();
 
 $passed = 0;
 $failed = 0;

@@ -6,7 +6,7 @@ electronics, dorm items and more. It also includes four backend AI helpers built
 Google Gemini (price advisor, description generator, smart search and a suspicious
 listing detector for admins).
 
-> **Status:** Phase 2 (database schema) complete. The marketplace features are built
+> **Status:** Phase 3 (database connection and OOP classes) complete. The marketplace features are built
 > phase by phase. The current `index.php` is a temporary environment check page.
 
 ## Technology stack
@@ -44,9 +44,12 @@ listing detector for admins).
    ```
    This creates the `campuscart` database with its eight tables, 16 categories and a
    sample course list. **Re-importing drops all existing CampusCart data.**
-6. Optional: check the schema.
+6. Optional: run the tests (MySQL must be running).
    ```powershell
    C:\xampp\php\php.exe tests\schema_test.php
+   ```
+   ```powershell
+   C:\xampp\php\php.exe tests\classes_test.php
    ```
 7. Open <http://localhost/campuscart/>.
 
@@ -59,16 +62,35 @@ campuscart/
 ├── .htaccess            Blocks access to internal folders and hidden files
 ├── .env.example         Configuration template (copy to .env)
 ├── index.php            Entry page
+├── classes/             Env, Database and one model class per table group
+├── config/database.php  Database settings, read from .env
+├── includes/bootstrap.php  Class autoloading, .env loading, safe error handling
 ├── docs/database.md     Table reference, ER diagram, design decisions
 ├── sql/schema.sql       Database schema and reference seed data
-├── tests/schema_test.php  Command-line database constraint tests
+├── tests/               Command-line tests (schema and classes)
 ├── uploads/listings/    Uploaded listing images (PHP execution disabled)
 ├── README.md
 └── AI_LOG.md            Record of AI-assisted development
 ```
 
-Folders such as `config/`, `classes/`, `controllers/`, `includes/`, `api/`, `admin/`
-and `assets/` are added in the phases that need them.
+Folders such as `controllers/`, `api/`, `admin/` and `assets/` are added in the phases that need them.
+
+## Backend classes
+
+| Class | Responsibility |
+|---|---|
+| `Env` | Reads `.env`; values stay inside the class (not copied to `$_ENV`) |
+| `Database` | One shared PDO connection per request: exceptions, real prepared statements, strict SQL mode |
+| `User` | Registration (always role `user`), login with `password_verify`, profile, password change, admin role changes |
+| `Category` | List with counts, create/rename with duplicate check, delete only when unused |
+| `Listing` | CRUD with ownership in every SQL `WHERE`, sold/hidden rules, image records |
+| `Favorite` | Add only available listings, duplicate-safe, list for a user |
+| `Report` | One report per user, no self-reports, auto-hide on the 3rd report using row locking |
+| `Course` | Course search and course-listing links |
+| `ValidationException` | Carries one error message per form field |
+
+Each model receives the PDO connection in its constructor (`new Listing(Database::connection())`),
+so connection code exists in exactly one place.
 
 ## Security notes (setup level)
 
@@ -81,7 +103,7 @@ and `assets/` are added in the phases that need them.
 
 1. Setup ✅
 2. Database schema ✅
-3. Database connection and OOP classes
+3. Database connection and OOP classes ✅
 4. Authentication and profile
 5. Listings and image uploads
 6. Search, filters, pagination, favorites, reports
