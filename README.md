@@ -6,7 +6,7 @@ electronics, dorm items and more. It also includes four backend AI helpers built
 Google Gemini (price advisor, description generator, smart search and a suspicious
 listing detector for admins).
 
-> **Status:** Phase 1 (project setup) complete. The marketplace features are built
+> **Status:** Phase 2 (database schema) complete. The marketplace features are built
 > phase by phase. The current `index.php` is a temporary environment check page.
 
 ## Technology stack
@@ -37,9 +37,20 @@ listing detector for admins).
 3. Edit `.env` and set your database credentials (XAMPP default: user `root`, empty password)
    and, later, your Gemini API key.
 4. Start **Apache** and **MySQL** in the XAMPP Control Panel.
-5. Open <http://localhost/campuscart/>.
+5. Create the database. Either use phpMyAdmin (**Import** → choose `sql/schema.sql` → **Go**)
+   or run this from the project folder:
+   ```powershell
+   C:\xampp\mysql\bin\mysql.exe -u root -e "SOURCE sql/schema.sql"
+   ```
+   This creates the `campuscart` database with its eight tables, 16 categories and a
+   sample course list. **Re-importing drops all existing CampusCart data.**
+6. Optional: check the schema.
+   ```powershell
+   C:\xampp\php\php.exe tests\schema_test.php
+   ```
+7. Open <http://localhost/campuscart/>.
 
-Database import instructions are added in Phase 2 (`sql/schema.sql`).
+The database design and ER diagram are in [docs/database.md](docs/database.md).
 
 ## Project structure
 
@@ -48,25 +59,28 @@ campuscart/
 ├── .htaccess            Blocks access to internal folders and hidden files
 ├── .env.example         Configuration template (copy to .env)
 ├── index.php            Entry page
+├── docs/database.md     Table reference, ER diagram, design decisions
+├── sql/schema.sql       Database schema and reference seed data
+├── tests/schema_test.php  Command-line database constraint tests
 ├── uploads/listings/    Uploaded listing images (PHP execution disabled)
 ├── README.md
 └── AI_LOG.md            Record of AI-assisted development
 ```
 
-Folders such as `config/`, `classes/`, `controllers/`, `includes/`, `api/`, `admin/`,
-`assets/` and `sql/` are added in the phases that need them.
+Folders such as `config/`, `classes/`, `controllers/`, `includes/`, `api/`, `admin/`
+and `assets/` are added in the phases that need them.
 
 ## Security notes (setup level)
 
 - `.env` holds secrets and is listed in `.gitignore`; only `.env.example` is committed.
 - The root `.htaccess` returns 403 for hidden files (`.env`, `.git`) and for internal
-  folders (`config`, `classes`, `controllers`, `includes`, `sql`, `vendor`).
+  folders (`config`, `classes`, `controllers`, `includes`, `sql`, `tests`, `docs`, `vendor`).
 - `uploads/listings/.htaccess` turns off PHP and only serves image file types.
 
 ## Development phases
 
 1. Setup ✅
-2. Database schema
+2. Database schema ✅
 3. Database connection and OOP classes
 4. Authentication and profile
 5. Listings and image uploads
