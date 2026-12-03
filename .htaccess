@@ -10,10 +10,11 @@ Options -Indexes
     RewriteRule (^|/)\. - [F,L]
 
     # Block internal folders that must never be opened in a browser
-    RewriteRule ^(config|classes|controllers|includes|sql|tests|vendor|docs)(/|$) - [F,L]
+    # (core, models and views are the MVC folders; models/views are filled in later phases)
+    RewriteRule ^(config|core|models|views|classes|controllers|includes|sql|tests|vendor|docs|storage|scripts|node_modules|playwright-report|test-results)(/|$) - [F,L]
 
     # Block project metadata files
-    RewriteRule ^(composer\.(json|lock)|README\.md|AI_LOG\.md)$ - [F,L]
+    RewriteRule ^(composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|phpcs\.xml|eslint\.config\.js|playwright\.config\.js|Dockerfile|docker-compose\.yml|README\.md|AI_LOG\.md)$ - [F,L]
 </IfModule>
 
 # Fallback if mod_rewrite is disabled

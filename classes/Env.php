@@ -17,12 +17,25 @@ class Env
 
     public static function load(string $file): void
     {
+        self::$values = self::parse($file);
+        self::$loaded = true;
+    }
+
+    /**
+     * Reads KEY=VALUE lines from a file and returns them as an array.
+     * Lines starting with # are comments; values may be wrapped in quotes.
+     *
+     * @return array<string, string>
+     */
+    public static function parse(string $file): array
+    {
         if (!is_file($file) || !is_readable($file)) {
             throw new RuntimeException(
                 'Configuration file .env not found. Copy .env.example to .env and edit it.'
             );
         }
 
+        $values = [];
         foreach (file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
             $line = trim($line);
 
@@ -40,14 +53,24 @@ class Env
                 $value = substr($value, 1, -1);
             }
 
-            self::$values[$key] = $value;
+            if ($key !== '') {
+                $values[$key] = $value;
+            }
         }
 
-        self::$loaded = true;
+        return $values;
     }
 
+    /**
+     * A real environment variable (e.g. set by Docker or CI) wins over .env,
+     * so the same code runs on XAMPP and in containers.
+     */
     public static function get(string $key, string $default = ''): string
     {
+        $fromEnvironment = getenv($key);
+        if ($fromEnvironment !== false) {
+            return $fromEnvironment;
+        }
         return self::$values[$key] ?? $default;
     }
 

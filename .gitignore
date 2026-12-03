@@ -9,7 +9,8 @@ uploads/listings/*
 !uploads/listings/.htaccess
 
 # --- Composer dependencies (installed with `composer install`) ---
-vendor/
+# Only the top-level folder: assets/vendor/ (Bootstrap, icons, Chart.js, font) is served by the site.
+/vendor/
 
 # --- Logs, caches, temporary files ---
 *.log
@@ -30,3 +31,17 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# --- Node / Playwright ---
+node_modules/
+playwright-report/
+test-results/
+tests/e2e/.auth/
+
+# --- PHPUnit cache ---
+.phpunit.cache/
+
+# --- Runtime storage (rate limits, logs) ---
+storage/*
+!storage/.htaccess
+!storage/.gitkeep

@@ -17,6 +17,21 @@ class Course
         )->fetchAll();
     }
 
+    /** @return string[] */
+    public function getDepartments(): array
+    {
+        return $this->pdo->query('SELECT DISTINCT department FROM courses ORDER BY department')
+            ->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    /** @return string[] e.g. ['Semester 1', 'Semester 2', ...] in numeric order */
+    public function getSemesters(): array
+    {
+        return $this->pdo->query(
+            'SELECT DISTINCT semester FROM courses ORDER BY CAST(SUBSTRING(semester, 10) AS UNSIGNED), semester'
+        )->fetchAll(PDO::FETCH_COLUMN);
+    }
+
     public function findById(int $id): ?array
     {
         $stmt = $this->pdo->prepare(

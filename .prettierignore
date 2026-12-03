@@ -1,0 +1,12 @@
+# PHP files are checked by PHPCS, not Prettier
+*.php
+vendor/
+node_modules/
+uploads/
+storage/
+playwright-report/
+test-results/
+composer.lock
+package-lock.json
+.phpunit.cache/
+assets/vendor/

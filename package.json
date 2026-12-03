@@ -1,0 +1,25 @@
+{
+  "name": "campuscart",
+  "private": true,
+  "description": "Frontend quality tools and browser tests for CampusCart",
+  "type": "module",
+  "scripts": {
+    "lint:js": "eslint assets/js tests/e2e scripts playwright.config.js eslint.config.js",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:e2e": "playwright test",
+    "test:e2e:report": "playwright show-report",
+    "vendor:copy": "node scripts/copy-vendor-assets.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@playwright/test": "^1.65.1",
+    "bootstrap": "5.3",
+    "bootstrap-icons": "^1.13.2",
+    "chart.js": "^4.6.2",
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1"
+  }
+}

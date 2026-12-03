@@ -19,6 +19,8 @@ USE campuscart;
 
 -- Drop in reverse dependency order so a re-import always starts clean.
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS messages;
+DROP TABLE IF EXISTS conversations;
 DROP TABLE IF EXISTS course_listings;
 DROP TABLE IF EXISTS courses;
 DROP TABLE IF EXISTS reports;
@@ -73,7 +75,9 @@ CREATE TABLE listings (
     description    TEXT          NOT NULL,
     price          DECIMAL(10,2) NOT NULL,
     item_condition ENUM('new','like_new','good','fair') NOT NULL,
-    status         ENUM('available','sold','hidden') NOT NULL DEFAULT 'available',
+    -- Optional, normalised by the application (e.g. +8801712345678)
+    contact_phone  VARCHAR(20)   NULL DEFAULT NULL,
+    status        ENUM('available','sold','hidden') NOT NULL DEFAULT 'available',
     created_at     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
                                  ON UPDATE CURRENT_TIMESTAMP,
@@ -205,6 +209,65 @@ CREATE TABLE course_listings (
         ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_course_listings_listing
         FOREIGN KEY (listing_id) REFERENCES listings (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- 9. conversations
+-- One private chat per buyer and listing (unique listing_id + buyer_id).
+-- seller_id is copied from the listing when the chat starts, so access
+-- checks are a simple "buyer_id = me OR seller_id = me".
+-- ---------------------------------------------------------------------
+CREATE TABLE conversations (
+    id              INT       NOT NULL AUTO_INCREMENT,
+    listing_id      INT       NOT NULL,
+    buyer_id        INT       NOT NULL,
+    seller_id       INT       NOT NULL,
+    created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_message_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_conversations_listing_buyer (listing_id, buyer_id),
+    -- Inbox: a user's chats, most recent first
+    KEY idx_conversations_buyer (buyer_id, last_message_at),
+    KEY idx_conversations_seller (seller_id, last_message_at),
+
+    CONSTRAINT fk_conversations_listing
+        FOREIGN KEY (listing_id) REFERENCES listings (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_conversations_buyer
+        FOREIGN KEY (buyer_id) REFERENCES users (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_conversations_seller
+        FOREIGN KEY (seller_id) REFERENCES users (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- 10. messages
+-- body is stored as plain text and always escaped when shown.
+-- read_at stays NULL until the other person opens the conversation.
+-- ---------------------------------------------------------------------
+CREATE TABLE messages (
+    id              INT       NOT NULL AUTO_INCREMENT,
+    conversation_id INT       NOT NULL,
+    sender_id       INT       NOT NULL,
+    body            TEXT      NOT NULL,
+    created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    read_at         TIMESTAMP NULL DEFAULT NULL,
+
+    PRIMARY KEY (id),
+    -- Loading a chat and polling for new messages (id > last seen id)
+    KEY idx_messages_conversation (conversation_id, id),
+    KEY idx_messages_sender (sender_id),
+
+    CONSTRAINT fk_messages_conversation
+        FOREIGN KEY (conversation_id) REFERENCES conversations (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_messages_sender
+        FOREIGN KEY (sender_id) REFERENCES users (id)
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

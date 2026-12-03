@@ -1,0 +1,72 @@
+# Continuous integration: runs on every push and pull request.
+# If any step fails, the run is marked red on GitHub with the failing step's log.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  php:
+    name: PHP - syntax, PHPCS, PHPUnit
+    runs-on: ubuntu-latest
+
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: ci-root-password # throwaway CI database, not a real secret
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_USER: root
+      DB_PASS: ci-root-password
+      APP_URL: http://localhost/campuscart
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring, fileinfo, curl
+          tools: composer:v2
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: PHP syntax check
+        run: find . -name '*.php' -not -path './vendor/*' -not -path './node_modules/*' -print0 | xargs -0 -n1 php -l
+
+      - name: PHP CodeSniffer (PSR-12)
+        run: vendor/bin/phpcs
+
+      - name: Create the test database
+        run: |
+          cp .env.example .env
+          mysql -h 127.0.0.1 -u root -p"$DB_PASS" < sql/schema.sql
+
+      - name: PHPUnit (unit + integration)
+        run: vendor/bin/phpunit
+
+  javascript:
+    name: JavaScript - ESLint, Prettier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: ESLint
+        run: npm run lint:js
+      - name: Prettier
+        run: npm run format:check

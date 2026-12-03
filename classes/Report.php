@@ -30,10 +30,7 @@ class Report
      */
     public function create(int $listingId, int $reporterId, string $reason): array
     {
-        $reason = trim(preg_replace('/\s+/', ' ', $reason));
-        if (mb_strlen($reason) < 5 || mb_strlen($reason) > 255) {
-            throw new ValidationException(['reason' => 'Please describe the problem in 5 to 255 characters.']);
-        }
+        $reason = self::cleanReason($reason);
 
         $this->pdo->beginTransaction();
         try {
@@ -86,6 +83,16 @@ class Report
         }
     }
 
+    /** Collapses whitespace and checks the length (5-255). Pure, no database. */
+    public static function cleanReason(string $reason): string
+    {
+        $reason = trim((string) preg_replace('/\s+/u', ' ', $reason));
+        if (mb_strlen($reason) < 5 || mb_strlen($reason) > 255) {
+            throw new ValidationException(['reason' => 'Please describe the problem in 5 to 255 characters.']);
+        }
+        return $reason;
+    }
+
     public function hasReported(int $listingId, int $userId): bool
     {
         $stmt = $this->pdo->prepare('SELECT 1 FROM reports WHERE listing_id = :listing AND reporter_id = :user');
@@ -118,6 +125,20 @@ class Report
         }
         $stmt = $this->pdo->prepare($sql . ' ORDER BY r.created_at DESC, r.id DESC');
         $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
+
+    /** All reports of one listing (admin review page). */
+    public function getForListing(int $listingId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT r.id, r.reason, r.status, r.created_at, u.name AS reporter_name
+             FROM reports r
+             JOIN users u ON u.id = r.reporter_id
+             WHERE r.listing_id = :id
+             ORDER BY r.created_at, r.id'
+        );
+        $stmt->execute(['id' => $listingId]);
         return $stmt->fetchAll();
     }
 

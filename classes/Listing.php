@@ -28,7 +28,7 @@ class Listing
     // Selects a listing with its seller name/email, category name and first image.
     private const SELECT_DETAILS = '
         SELECT l.id, l.seller_id, l.category_id, l.title, l.description, l.price,
-               l.item_condition, l.status, l.created_at, l.updated_at,
+               l.item_condition, l.contact_phone, l.status, l.created_at, l.updated_at,
                u.name AS seller_name, u.email AS seller_email,
                c.name AS category_name,
                (SELECT li.file_path FROM listing_images li
@@ -44,10 +44,10 @@ class Listing
     /** Creates a listing for the given seller and returns its id. */
     public function create(int $sellerId, array $input): int
     {
-        $data = $this->validate($input);
+        $data = $this->validateInput($input);
         $stmt = $this->pdo->prepare(
-            'INSERT INTO listings (seller_id, category_id, title, description, price, item_condition)
-             VALUES (:seller, :category, :title, :description, :price, :condition)'
+            'INSERT INTO listings (seller_id, category_id, title, description, price, item_condition, contact_phone)
+             VALUES (:seller, :category, :title, :description, :price, :condition, :phone)'
         );
         $stmt->execute(['seller' => $sellerId] + $data);
         return (int) $this->pdo->lastInsertId();
@@ -64,12 +64,12 @@ class Listing
     public function update(int $id, int $sellerId, array $input): void
     {
         $this->requireOwnedWithStatus($id, $sellerId, ['available'], 'Sold or hidden listings cannot be edited.');
-        $data = $this->validate($input);
+        $data = $this->validateInput($input);
 
         $stmt = $this->pdo->prepare(
             "UPDATE listings
              SET category_id = :category, title = :title, description = :description,
-                 price = :price, item_condition = :condition
+                 price = :price, item_condition = :condition, contact_phone = :phone
              WHERE id = :id AND seller_id = :seller AND status = 'available'"
         );
         $stmt->execute($data + ['id' => $id, 'seller' => $sellerId]);
@@ -90,8 +90,12 @@ class Listing
      */
     public function deleteBySeller(int $id, int $sellerId): array
     {
-        $this->requireOwnedWithStatus($id, $sellerId, ['available', 'sold'],
-            'This listing is under review and cannot be deleted right now.');
+        $this->requireOwnedWithStatus(
+            $id,
+            $sellerId,
+            ['available', 'sold'],
+            'This listing is under review and cannot be deleted right now.'
+        );
         $paths = $this->getImagePaths($id);
         $this->pdo->prepare('DELETE FROM listings WHERE id = :id AND seller_id = :seller')
             ->execute(['id' => $id, 'seller' => $sellerId]);
@@ -123,6 +127,19 @@ class Listing
         return $paths;
     }
 
+    /** The phone number from the seller's newest listing that has one (pre-fills the Sell form). */
+    public function latestPhoneForSeller(int $sellerId): ?string
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT contact_phone FROM listings
+             WHERE seller_id = :seller AND contact_phone IS NOT NULL
+             ORDER BY created_at DESC, id DESC LIMIT 1'
+        );
+        $stmt->execute(['seller' => $sellerId]);
+        $phone = $stmt->fetchColumn();
+        return $phone === false ? null : (string) $phone;
+    }
+
     /** All listings of one seller, any status (the "My listings" page). */
     public function getBySeller(int $sellerId): array
     {
@@ -148,6 +165,181 @@ class Listing
             $counts[$row['status']] = (int) $row['n'];
         }
         return $counts + ['total' => array_sum($counts)];
+    }
+
+    // ----------------------------------------------------------------- search
+
+    /**
+     * Marketplace search: only available listings, with keyword, category,
+     * price, condition and course filters, sorted and paginated.
+     * Every value from the user is a bound "?" parameter, never part of the SQL text.
+     *
+     * @return array{items: array, total: int, page: int, pages: int, per_page: int}
+     */
+    public function search(SearchFilters $filters, int $perPage = 12): array
+    {
+        $where = ["l.status = 'available'"];
+        $params = [];
+
+        // Each keyword must appear in the title, description, category or a linked course.
+        foreach ($filters->keywords() as $word) {
+            $like = '%' . Course::escapeLike($word) . '%';
+            $where[] = '(l.title LIKE ? OR l.description LIKE ? OR c.name LIKE ? OR EXISTS (
+                SELECT 1 FROM course_listings cl JOIN courses co ON co.id = cl.course_id
+                WHERE cl.listing_id = l.id AND (co.course_code LIKE ? OR co.course_name LIKE ?)))';
+            array_push($params, $like, $like, $like, $like, $like);
+        }
+        if ($filters->category !== null) {
+            $where[] = 'l.category_id = ?';
+            $params[] = $filters->category;
+        }
+        if ($filters->minPrice !== null) {
+            $where[] = 'l.price >= ?';
+            $params[] = $filters->minPrice;
+        }
+        if ($filters->maxPrice !== null) {
+            $where[] = 'l.price <= ?';
+            $params[] = $filters->maxPrice;
+        }
+        if ($filters->condition !== '') {
+            $where[] = 'l.item_condition = ?';
+            $params[] = $filters->condition;
+        }
+        // Course matching through the course_listings many-to-many table
+        if ($filters->course !== null) {
+            $where[] = 'EXISTS (SELECT 1 FROM course_listings cl WHERE cl.listing_id = l.id AND cl.course_id = ?)';
+            $params[] = $filters->course;
+        }
+        if ($filters->department !== '' || $filters->semester !== '') {
+            $courseWhere = [];
+            if ($filters->department !== '') {
+                $courseWhere[] = 'co.department = ?';
+                $params[] = $filters->department;
+            }
+            if ($filters->semester !== '') {
+                $courseWhere[] = 'co.semester = ?';
+                $params[] = $filters->semester;
+            }
+            $where[] = 'EXISTS (SELECT 1 FROM course_listings cl JOIN courses co ON co.id = cl.course_id
+                        WHERE cl.listing_id = l.id AND ' . implode(' AND ', $courseWhere) . ')';
+        }
+
+        $from = ' FROM listings l JOIN users u ON u.id = l.seller_id JOIN categories c ON c.id = l.category_id
+                  WHERE ' . implode(' AND ', $where);
+
+        $count = $this->pdo->prepare('SELECT COUNT(*)' . $from);
+        $count->execute($params);
+        $total = (int) $count->fetchColumn();
+
+        $pages = max(1, (int) ceil($total / $perPage));
+        $page = min($filters->page, $pages);
+
+        $order = match ($filters->sort) {
+            'price_asc'  => 'l.price ASC, l.id DESC',
+            'price_desc' => 'l.price DESC, l.id DESC',
+            'newest'     => 'l.created_at DESC, l.id DESC',
+            // Relevance uses the FULLTEXT index; title matches rank higher.
+            default      => '(l.title LIKE ?) DESC, MATCH(l.title, l.description) AGAINST (?) DESC, l.created_at DESC',
+        };
+        $orderParams = $filters->sort === 'relevance'
+            ? ['%' . Course::escapeLike($filters->q) . '%', $filters->q]
+            : [];
+
+        $sql = 'SELECT l.id, l.seller_id, l.title, l.price, l.item_condition, l.status, l.created_at,
+                       u.name AS seller_name, c.id AS category_id, c.name AS category_name,
+                       (SELECT li.file_path FROM listing_images li WHERE li.listing_id = l.id ORDER BY li.id LIMIT 1) AS cover_image'
+            . $from . ' ORDER BY ' . $order . ' LIMIT ' . (int) $perPage . ' OFFSET ' . (int) (($page - 1) * $perPage);
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([...$params, ...$orderParams]);
+
+        return ['items' => $stmt->fetchAll(), 'total' => $total, 'page' => $page, 'pages' => $pages, 'per_page' => $perPage];
+    }
+
+    /** Other available listings in the same category (details page). */
+    public function getRelated(int $listingId, int $categoryId, int $limit = 4): array
+    {
+        $stmt = $this->pdo->prepare(self::SELECT_DETAILS . " WHERE l.status = 'available' AND l.category_id = :category AND l.id <> :id
+                                     ORDER BY l.created_at DESC LIMIT :limit");
+        $stmt->bindValue('category', $categoryId, PDO::PARAM_INT);
+        $stmt->bindValue('id', $listingId, PDO::PARAM_INT);
+        $stmt->bindValue('limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Real CampusCart listings to compare prices with (price advisor):
+     * same category, available or sold, newest first. Only title, price,
+     * condition and status are returned - no seller information.
+     */
+    public function getPriceComparables(int $categoryId, int $excludeId = 0, int $limit = 40): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT title, price, item_condition, status FROM listings
+             WHERE category_id = :category AND status IN ('available', 'sold') AND id <> :exclude
+             ORDER BY created_at DESC LIMIT :limit"
+        );
+        $stmt->bindValue('category', $categoryId, PDO::PARAM_INT);
+        $stmt->bindValue('exclude', $excludeId, PDO::PARAM_INT);
+        $stmt->bindValue('limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    /** Admin listing table with optional status filter and title search. */
+    public function getForAdmin(?string $status, string $q, int $page, int $perPage = 20): array
+    {
+        $where = [];
+        $params = [];
+        if ($status !== null && in_array($status, self::STATUSES, true)) {
+            $where[] = 'l.status = ?';
+            $params[] = $status;
+        }
+        if ($q !== '') {
+            $where[] = '(l.title LIKE ? OR u.name LIKE ? OR u.email LIKE ?)';
+            $like = '%' . Course::escapeLike($q) . '%';
+            array_push($params, $like, $like, $like);
+        }
+        $from = ' FROM listings l JOIN users u ON u.id = l.seller_id JOIN categories c ON c.id = l.category_id'
+            . ($where ? ' WHERE ' . implode(' AND ', $where) : '');
+
+        $count = $this->pdo->prepare('SELECT COUNT(*)' . $from);
+        $count->execute($params);
+        $total = (int) $count->fetchColumn();
+        $pages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($page, $pages));
+
+        $stmt = $this->pdo->prepare(
+            "SELECT l.id, l.title, l.price, l.status, l.item_condition, l.created_at, u.name AS seller_name, u.email AS seller_email,
+                    c.name AS category_name,
+                    (SELECT COUNT(*) FROM reports r WHERE r.listing_id = l.id AND r.status = 'pending') AS pending_reports,
+                    (SELECT li.file_path FROM listing_images li WHERE li.listing_id = l.id ORDER BY li.id LIMIT 1) AS cover_image"
+            . $from . ' ORDER BY l.created_at DESC, l.id DESC LIMIT ' . (int) $perPage . ' OFFSET ' . (int) (($page - 1) * $perPage)
+        );
+        $stmt->execute($params);
+        return ['items' => $stmt->fetchAll(), 'total' => $total, 'page' => $page, 'pages' => $pages];
+    }
+
+    /** Listings created per month for the last N months (admin chart). */
+    public function countByMonth(int $months = 6): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT DATE_FORMAT(created_at, '%Y-%m') AS month, COUNT(*) AS total
+             FROM listings
+             WHERE created_at >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL :months MONTH)
+             GROUP BY month ORDER BY month"
+        );
+        $stmt->bindValue('months', $months - 1, PDO::PARAM_INT);
+        $stmt->execute();
+        $found = array_column($stmt->fetchAll(), 'total', 'month');
+
+        $result = [];
+        for ($i = $months - 1; $i >= 0; $i--) {
+            $key = date('Y-m', strtotime("first day of -$i month"));
+            $result[$key] = (int) ($found[$key] ?? 0);
+        }
+        return $result;
     }
 
     // ----------------------------------------------------------------- images
@@ -199,8 +391,12 @@ class Listing
         if ($image === false) {
             throw new ValidationException(['image' => 'Image not found.']);
         }
-        $this->requireOwnedWithStatus((int) $image['listing_id'], $sellerId, ['available'],
-            'Images can only be changed on available listings.');
+        $this->requireOwnedWithStatus(
+            (int) $image['listing_id'],
+            $sellerId,
+            ['available'],
+            'Images can only be changed on available listings.'
+        );
 
         $this->pdo->prepare('DELETE FROM listing_images WHERE id = :id')->execute(['id' => $imageId]);
         return $image['file_path'];
@@ -235,45 +431,9 @@ class Listing
     }
 
     /** Validates form input and returns values ready for the SQL parameters. */
-    private function validate(array $input): array
+    public function validateInput(array $input): array
     {
-        $errors = [];
-
-        $title = trim((string) ($input['title'] ?? ''));
-        if (mb_strlen($title) < 5 || mb_strlen($title) > 150) {
-            $errors['title'] = 'Title must be between 5 and 150 characters.';
-        }
-
-        $description = trim((string) ($input['description'] ?? ''));
-        if (mb_strlen($description) < 20 || mb_strlen($description) > 5000) {
-            $errors['description'] = 'Description must be between 20 and 5000 characters.';
-        }
-
-        $price = trim((string) ($input['price'] ?? ''));
-        if (!preg_match('/^\d{1,7}(\.\d{1,2})?$/', $price)) {
-            $errors['price'] = 'Enter a price from 0 to 9,999,999 with at most two decimals.';
-        }
-
-        $condition = (string) ($input['item_condition'] ?? '');
-        if (!array_key_exists($condition, self::CONDITIONS)) {
-            $errors['item_condition'] = 'Please choose a condition.';
-        }
-
-        $categoryId = filter_var($input['category_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($categoryId === false || !(new Category($this->pdo))->exists($categoryId)) {
-            $errors['category_id'] = 'Please choose a category.';
-        }
-
-        if ($errors) {
-            throw new ValidationException($errors);
-        }
-
-        return [
-            'category'    => $categoryId,
-            'title'       => $title,
-            'description' => $description,
-            'price'       => $price,
-            'condition'   => $condition,
-        ];
+        $categories = new Category($this->pdo);
+        return ListingValidator::validate($input, fn (int $id): bool => $categories->exists($id));
     }
 }

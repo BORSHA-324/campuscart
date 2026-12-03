@@ -1,118 +1,151 @@
 # CampusCart — Student Second-Hand Marketplace
 
-CampusCart is a web marketplace where university students buy and sell second-hand
-study materials and student essentials: textbooks, notes, calculators, lab equipment,
-electronics, dorm items and more. It also includes four backend AI helpers built on
-Google Gemini (price advisor, description generator, smart search and a suspicious
-listing detector for admins).
+CampusCart is a web marketplace where university students buy and sell second-hand study materials
+and student essentials: textbooks, notes, calculators, lab equipment, electronics, dorm items and
+more. Four optional AI helpers built on Google Gemini assist sellers, buyers and administrators.
 
-> **Status:** Phase 3 (database connection and OOP classes) complete. The marketplace features are built
-> phase by phase. The current `index.php` is a temporary environment check page.
+## Features
+
+- **Accounts**: sign up, log in/out, profile (name, password), session security, rate-limited login.
+- **Listings**: create, edit, delete, mark as sold; up to 6 photos each; link listings to courses.
+- **Marketplace**: AJAX search with category, price and condition filters, sorting and pagination;
+  course matching; product details with gallery and related items.
+- **Contact the seller**: Message Seller (private in-app chat), Email Seller and Call Seller (optional
+  phone number per listing). Chats are linked to the listing, update live with Fetch, show unread
+  badges, and only the buyer and seller can read them.
+- **Favorites**: save/remove with one click; sold or hidden items cannot be saved.
+- **Reports**: one report per user per listing; three distinct reports hide a listing automatically.
+- **Admin**: dashboard with real KPIs and Chart.js charts; manage users, listings, categories and
+  reports; CSV and PDF exports.
+- **AI (Gemini)**: price advisor, description writer, smart search, suspicious-listing check (admin).
+  Every AI answer is validated, and the site keeps working (with fallbacks) without AI.
 
 ## Technology stack
 
-| Layer      | Technology                                   |
-|------------|----------------------------------------------|
-| Backend    | PHP 8.2 (object-oriented, no framework), PDO |
-| Database   | MySQL / MariaDB (InnoDB, utf8mb4)            |
-| Frontend   | HTML, CSS, JavaScript (Fetch API), Bootstrap 5 |
-| Charts     | Chart.js                                     |
-| AI         | Google Gemini API (called from PHP only)     |
-| Local host | XAMPP on Windows                             |
+| Layer      | Technology                                                                  |
+| ---------- | --------------------------------------------------------------------------- |
+| Backend    | PHP 8.2+ (tested on 8.2 and 8.5; object-oriented, no framework), PDO        |
+| Database   | MySQL / MariaDB (InnoDB, utf8mb4), 10 tables                                |
+| Frontend   | HTML, CSS, JavaScript (Fetch API), Bootstrap 5, Bootstrap Icons, Inter font |
+| Charts/PDF | Chart.js, Dompdf                                                            |
+| AI         | Google Gemini API `gemini-3.5-flash-lite` (called from PHP only)            |
+| Quality    | PHPUnit, Playwright, PHPCS (PSR-12), ESLint, Prettier, GitHub Actions       |
+| Hosting    | XAMPP on Windows, or Docker                                                 |
 
-## Requirements
+Bootstrap, the icons, Chart.js and the font are served from `assets/vendor/` (no CDN), so the site
+works offline and the Content Security Policy only allows this site's own scripts.
 
-- XAMPP with PHP 8.2+ and MySQL/MariaDB
-- PHP extensions: `pdo_mysql`, `fileinfo`, `curl`, `mbstring` (all enabled by default in XAMPP)
-- Git
-- Composer (only needed later if a PDF library is added)
+## Run it with XAMPP
 
-## Local setup
-
-1. Place the project in `C:\xampp\htdocs\campuscart`.
-2. Copy the environment template:
+1. Put the project in `C:\xampp\htdocs\campuscart` and start **Apache** and **MySQL** in XAMPP.
+2. Create your settings file and edit it if needed (XAMPP default: user `root`, empty password):
    ```powershell
    Copy-Item .env.example .env
    ```
-3. Edit `.env` and set your database credentials (XAMPP default: user `root`, empty password)
-   and, later, your Gemini API key.
-4. Start **Apache** and **MySQL** in the XAMPP Control Panel.
-5. Create the database. Either use phpMyAdmin (**Import** → choose `sql/schema.sql` → **Go**)
-   or run this from the project folder:
+   Dates and times use `APP_TIMEZONE` (default `Asia/Dhaka`) in both PHP and MySQL, whatever
+   timezone `php.ini` or Windows uses.
+3. Install the PHP packages (Dompdf for PDF export, plus test tools):
+   ```powershell
+   composer install
+   ```
+4. Create the database (phpMyAdmin → Import → `sql/schema.sql`, or):
    ```powershell
    C:\xampp\mysql\bin\mysql.exe -u root -e "SOURCE sql/schema.sql"
    ```
-   This creates the `campuscart` database with its eight tables, 16 categories and a
-   sample course list. **Re-importing drops all existing CampusCart data.**
-6. Optional: run the tests (MySQL must be running).
+   **Re-importing deletes all CampusCart data.** If your database was created before the
+   messaging feature, run the migration instead (it keeps your data and is safe to run twice):
    ```powershell
-   C:\xampp\php\php.exe tests\schema_test.php
+   cmd /c "C:\xampp\mysql\bin\mysql.exe -u root campuscart < sql\migrations\001-contact-and-messages.sql"
    ```
+5. Open <http://localhost/campuscart/> and create an account.
+6. Make that account an administrator (registration can never create admins):
    ```powershell
-   C:\xampp\php\php.exe tests\classes_test.php
+   C:\xampp\php\php.exe scripts\make-admin.php you@example.com
    ```
-7. Open <http://localhost/campuscart/>.
+7. Optional: add a Gemini key from <https://aistudio.google.com/apikey> to `GEMINI_API_KEY` in
+   `.env`. Without it, AI buttons are hidden and fallbacks are used.
 
-The database design and ER diagram are in [docs/database.md](docs/database.md).
+## Run it with Docker (optional)
+
+Requires Docker Desktop. Add `DOCKER_DB_PASSWORD=<your password>` to `.env`, then:
+
+```powershell
+docker compose up -d --build
+```
+
+Open <http://localhost:8080>. The schema is imported automatically the first time. Data is kept in
+the `db_data` and `uploads` volumes. Stop with `docker compose down`, or delete all data with
+`docker compose down -v`. _(The Docker setup has not been tested yet.)_
+
+## Tests and quality checks
+
+Apache and MySQL must be running.
+
+| What                          | Command                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| PHP unit + integration tests  | `vendor\bin\phpunit`                                                                                    |
+| Only unit tests (no database) | `vendor\bin\phpunit --testsuite Unit`                                                                   |
+| PHP coding standard (PSR-12)  | `vendor\bin\phpcs` (auto-fix: `vendor\bin\phpcbf`)                                                      |
+| JavaScript lint               | `npm run lint:js`                                                                                       |
+| Formatting                    | `npm run format:check` (fix: `npm run format`)                                                          |
+| Browser end-to-end tests      | `npm run test:e2e` (report: `npm run test:e2e:report`)                                                  |
+| Page snapshots (MVC refactor) | `php scripts\page-snapshots.php save baseline`, later `php scripts\page-snapshots.php compare baseline` |
+
+Install the Node tools once with `npm install` and the browser with `npx playwright install chromium`.
+The E2E tests create accounts ending in `@e2e.test` and delete them (and their photos) afterwards.
+Test cases and results: [tests/test-cases.md](tests/test-cases.md). Teacher requirements:
+[docs/teacher-requirements.md](docs/teacher-requirements.md).
 
 ## Project structure
 
 ```
 campuscart/
-├── .htaccess            Blocks access to internal folders and hidden files
-├── .env.example         Configuration template (copy to .env)
-├── index.php            Entry page
-├── classes/             Env, Database and one model class per table group
-├── config/database.php  Database settings, read from .env
-├── includes/bootstrap.php  Class autoloading, .env loading, safe error handling
-├── docs/database.md     Table reference, ER diagram, design decisions
-├── sql/schema.sql       Database schema and reference seed data
-├── tests/               Command-line tests (schema and classes)
-├── uploads/listings/    Uploaded listing images (PHP execution disabled)
-├── README.md
-└── AI_LOG.md            Record of AI-assisted development
+├── index.php, browse.php, categories.php, ai-search.php, listing.php   public pages
+├── signup.php, login.php, logout.php, profile.php                       account pages
+├── sell.php, edit-listing.php, my-listings.php, listing-action.php      seller pages
+├── favorites.php, messages.php                                          saved items, private chats
+├── admin/            dashboard, users, listings, categories, reports, exports
+├── api/              JSON endpoints: search, favorite, report, courses, messages, 4 AI endpoints
+├── classes/          models (User, Listing, ...) and helpers (Auth, Csrf, ImageUploader, AIService, ...)
+├── controllers/      AuthController, ListingController, ProfileController, AdminController, AIController
+├── includes/         bootstrap, layout templates, partials, helper functions
+├── assets/           css/app.css, js/*.js, images/, vendor/ (Bootstrap, icons, Chart.js, font)
+├── config/           database settings (read from .env)
+├── sql/              schema.sql (10 tables + seed data), migrations/ for existing databases
+├── scripts/          make-admin.php, copy-vendor-assets.js
+├── tests/            Unit/, Integration/ (PHPUnit), e2e/ (Playwright), fixtures/, test-cases.md
+├── docs/             database.md (ER diagram), teacher-requirements.md
+├── uploads/listings/ uploaded photos (PHP disabled, images only)
+├── Dockerfile, docker-compose.yml, .github/workflows/ci.yml
+└── AI_LOG.md         record of AI-assisted development
 ```
 
-Folders such as `controllers/`, `api/`, `admin/` and `assets/` are added in the phases that need them.
+## Security
 
-## Backend classes
+- Passwords: `password_hash()` / `password_verify()`; same error and timing for unknown emails.
+- Sessions: HttpOnly + SameSite cookies, strict mode, new id on login and password change, 2 h idle timeout.
+- CSRF token on every form and every POST API call; logout is POST-only.
+- SQL: PDO prepared statements only; strict SQL mode; ownership checked inside every SQL `WHERE`.
+- Output escaped with `htmlspecialchars()`; Content Security Policy without inline scripts; no framing.
+- Uploads: real type checked from file content, image extensions only, random names, code
+  detection, PHP disabled in `uploads/`, all-or-nothing saving.
+- Rate limits: login, registration, reports, AI usage, new chats and sent messages.
+- Messages: only the conversation's buyer and seller can read or write (checked in SQL; anyone
+  else gets 404); sellers cannot message themselves; text is validated (1–2000 characters,
+  invisible control characters removed) and always shown as plain text.
+- `.env`, `config/`, `classes/`, `tests/`, `sql/` and other internal files return 403 over HTTP.
+- Admin pages and APIs check the role on the server for every request.
 
-| Class | Responsibility |
-|---|---|
-| `Env` | Reads `.env`; values stay inside the class (not copied to `$_ENV`) |
-| `Database` | One shared PDO connection per request: exceptions, real prepared statements, strict SQL mode |
-| `User` | Registration (always role `user`), login with `password_verify`, profile, password change, admin role changes |
-| `Category` | List with counts, create/rename with duplicate check, delete only when unused |
-| `Listing` | CRUD with ownership in every SQL `WHERE`, sold/hidden rules, image records |
-| `Favorite` | Add only available listings, duplicate-safe, list for a user |
-| `Report` | One report per user, no self-reports, auto-hide on the 3rd report using row locking |
-| `Course` | Course search and course-listing links |
-| `ValidationException` | Carries one error message per form field |
+## Listing rules
 
-Each model receives the PDO connection in its constructor (`new Listing(Database::connection())`),
-so connection code exists in exactly one place.
-
-## Security notes (setup level)
-
-- `.env` holds secrets and is listed in `.gitignore`; only `.env.example` is committed.
-- The root `.htaccess` returns 403 for hidden files (`.env`, `.git`) and for internal
-  folders (`config`, `classes`, `controllers`, `includes`, `sql`, `tests`, `docs`, `vendor`).
-- `uploads/listings/.htaccess` turns off PHP and only serves image file types.
-
-## Development phases
-
-1. Setup ✅
-2. Database schema ✅
-3. Database connection and OOP classes ✅
-4. Authentication and profile
-5. Listings and image uploads
-6. Search, filters, pagination, favorites, reports
-7. Admin dashboard, charts, exports
-8. AI features (Gemini)
-9. UI polish and QA
-10. Documentation
+- **Sold** is final: a sold listing disappears from search, cannot be favorited, contacted or edited.
+- **Hidden** listings (by an admin, or after 3 reports) are visible only to their seller and admins;
+  the seller cannot delete them while under review. The admin decides: restore, keep hidden or delete.
+- Seller email and phone number are shown only to logged-in users, only on available listings.
+- New chats can start only on available listings. After a sale the existing chat stays readable;
+  while a listing is hidden for review, replies are paused.
 
 ## AI assistance
 
-This project is developed with help from an AI coding assistant. Every AI-assisted
-feature is recorded in [AI_LOG.md](AI_LOG.md).
+This project was developed with help from an AI coding assistant (Claude Code). Every AI-assisted
+part is recorded in [AI_LOG.md](AI_LOG.md).

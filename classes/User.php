@@ -9,8 +9,17 @@ declare(strict_types=1);
  */
 class User
 {
-    public const MIN_PASSWORD_LENGTH = 8;
     private const PUBLIC_COLUMNS = 'id, name, email, role, created_at';
+
+    /**
+     * bcrypt cost, fixed on purpose: PHP 8.2 uses 10 by default but PHP 8.4+ uses 12.
+     * A fixed value keeps XAMPP, Docker and CI identical, and keeps DUMMY_HASH below
+     * exactly as slow to check as a real password (otherwise the timing protection fails).
+     */
+    private const HASH_OPTIONS = ['cost' => 12];
+
+    /** A real cost-12 bcrypt hash of a random throwaway string; it matches no account. */
+    private const DUMMY_HASH = '$2y$12$b9KDkWCkixc4UyLfR6mohOBb0fMCajrceXZ6ZpT5RuSXc8NQh7Chm';
 
     public function __construct(private PDO $pdo)
     {
@@ -22,14 +31,9 @@ class User
      */
     public function register(string $name, string $email, string $password): int
     {
-        $name  = trim($name);
-        $email = self::normaliseEmail($email);
-
-        $errors = array_merge(
-            self::validateName($name),
-            self::validateEmail($email),
-            self::validatePassword($password)
-        );
+        $name   = UserValidator::normaliseName($name);
+        $email  = UserValidator::normaliseEmail($email);
+        $errors = UserValidator::registration($name, $email, $password);
         if (!$errors && $this->emailExists($email)) {
             $errors['email'] = 'An account with this email already exists.';
         }
@@ -44,7 +48,7 @@ class User
             $stmt->execute([
                 'name'  => $name,
                 'email' => $email,
-                'hash'  => password_hash($password, PASSWORD_DEFAULT),
+                'hash'  => self::hashPassword($password),
             ]);
         } catch (PDOException $e) {
             // Two sign-ups with the same email at the same moment: the UNIQUE key decides.
@@ -63,23 +67,23 @@ class User
     public function authenticate(string $email, string $password): ?array
     {
         $stmt = $this->pdo->prepare('SELECT id, password_hash FROM users WHERE email = :email');
-        $stmt->execute(['email' => self::normaliseEmail($email)]);
+        $stmt->execute(['email' => UserValidator::normaliseEmail($email)]);
         $row = $stmt->fetch();
 
         if ($row === false) {
             // Verify against a dummy hash anyway so a wrong email takes as long
             // as a wrong password (prevents discovering emails by timing).
-            // (A real bcrypt hash of a throwaway string; it matches no account.)
-            password_verify($password, '$2y$10$oXfj9qoXXMymzCoBu1GP7.HvMpfd6LYCZQcDkoYcWnq9JDlL0K.va');
+            password_verify($password, self::DUMMY_HASH);
             return null;
         }
         if (!password_verify($password, $row['password_hash'])) {
             return null;
         }
 
-        // Upgrade the hash automatically if PHP's default algorithm changes.
-        if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) {
-            $this->savePasswordHash((int) $row['id'], password_hash($password, PASSWORD_DEFAULT));
+        // Upgrade the hash automatically if the algorithm or cost changes
+        // (e.g. old cost-10 hashes are upgraded to cost 12 on the next login).
+        if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT, self::HASH_OPTIONS)) {
+            $this->savePasswordHash((int) $row['id'], self::hashPassword($password));
         }
 
         return $this->findById((int) $row['id']);
@@ -95,14 +99,14 @@ class User
     public function emailExists(string $email): bool
     {
         $stmt = $this->pdo->prepare('SELECT 1 FROM users WHERE email = :email');
-        $stmt->execute(['email' => self::normaliseEmail($email)]);
+        $stmt->execute(['email' => UserValidator::normaliseEmail($email)]);
         return $stmt->fetchColumn() !== false;
     }
 
     public function updateName(int $id, string $name): void
     {
-        $name = trim($name);
-        if ($errors = self::validateName($name)) {
+        $name = UserValidator::normaliseName($name);
+        if ($errors = UserValidator::name($name)) {
             throw new ValidationException($errors);
         }
         $stmt = $this->pdo->prepare('UPDATE users SET name = :name WHERE id = :id');
@@ -118,14 +122,14 @@ class User
         if ($hash === false || !password_verify($currentPassword, $hash)) {
             throw new ValidationException(['current_password' => 'Your current password is incorrect.']);
         }
-        if ($errors = self::validatePassword($newPassword, 'new_password')) {
+        if ($errors = UserValidator::password($newPassword, 'new_password')) {
             throw new ValidationException($errors);
         }
         if (password_verify($newPassword, $hash)) {
             throw new ValidationException(['new_password' => 'The new password must be different from the current one.']);
         }
 
-        $this->savePasswordHash($id, password_hash($newPassword, PASSWORD_DEFAULT));
+        $this->savePasswordHash($id, self::hashPassword($newPassword));
     }
 
     /** All users with how many listings each has (admin page). */
@@ -200,39 +204,8 @@ class User
             ->execute(['hash' => $hash, 'id' => $id]);
     }
 
-    // --- Validation helpers (return field => message, empty array when valid) ---
-
-    private static function normaliseEmail(string $email): string
+    private static function hashPassword(string $password): string
     {
-        return strtolower(trim($email));
-    }
-
-    private static function validateName(string $name): array
-    {
-        $length = mb_strlen($name);
-        if ($length < 2 || $length > 100) {
-            return ['name' => 'Name must be between 2 and 100 characters.'];
-        }
-        return [];
-    }
-
-    private static function validateEmail(string $email): array
-    {
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
-            return ['email' => 'Please enter a valid email address.'];
-        }
-        return [];
-    }
-
-    private static function validatePassword(string $password, string $field = 'password'): array
-    {
-        if (strlen($password) < self::MIN_PASSWORD_LENGTH) {
-            return [$field => 'Password must be at least ' . self::MIN_PASSWORD_LENGTH . ' characters.'];
-        }
-        // bcrypt only uses the first 72 bytes; longer input would be silently cut.
-        if (strlen($password) > 72) {
-            return [$field => 'Password must be 72 characters or fewer.'];
-        }
-        return [];
+        return password_hash($password, PASSWORD_DEFAULT, self::HASH_OPTIONS);
     }
 }

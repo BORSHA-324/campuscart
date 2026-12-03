@@ -51,6 +51,14 @@ class Favorite
         return $stmt->fetchColumn() !== false;
     }
 
+    /** How many users saved this listing (shown to the seller). */
+    public function countForListing(int $listingId): int
+    {
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM favorites WHERE listing_id = :id');
+        $stmt->execute(['id' => $listingId]);
+        return (int) $stmt->fetchColumn();
+    }
+
     /**
      * Which of the given listing ids the user has favorited (to colour the
      * heart buttons on a page of product cards with a single query).
