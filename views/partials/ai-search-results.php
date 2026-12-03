@@ -1,14 +1,11 @@
 <?php
 
 /*
- * AI search outcome. Expects: $outcome (from AIAssistant::searchListings),
- * $query, $favoriteIds (optional), $loggedIn
+ * AI search outcome (ai-search.php and api/smart-search.php, rendered by AIController).
+ * Variables: $outcome (from AIAssistant::searchListings), $query, $favoriteIds, $loggedIn, $pagePath
  */
 
 $result = $outcome['result'];
-$filters = $outcome['search_filters'];
-$favoriteIds = $loggedIn ? (new Favorite(Database::connection()))->favoriteIdsAmong((int) Auth::id(), array_column($result['items'], 'id')) : [];
-$pagePath = 'ai-search.php';
 ?>
 <div class="surface p-3 mb-4" data-testid="ai-interpretation">
     <?php if ($outcome['source'] === 'ai') : ?>
@@ -36,7 +33,7 @@ $pagePath = 'ai-search.php';
 <?php else : ?>
     <div class="product-grid">
         <?php foreach ($result['items'] as $item) : ?>
-            <?php View::render('partials/listing-card', ['item' => $item, 'favoriteIds' => $favoriteIds ?? [], 'loggedIn' => $loggedIn ?? false]); ?>
+            <?php View::render('partials/listing-card', ['item' => $item, 'favoriteIds' => $favoriteIds, 'loggedIn' => $loggedIn]); ?>
         <?php endforeach; ?>
     </div>
     <?php

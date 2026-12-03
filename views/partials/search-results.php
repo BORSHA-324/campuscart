@@ -18,7 +18,7 @@
 <?php else : ?>
     <div class="product-grid" data-testid="results-grid">
         <?php foreach ($result['items'] as $item) : ?>
-            <?php View::render('partials/listing-card', ['item' => $item, 'favoriteIds' => $favoriteIds ?? [], 'loggedIn' => $loggedIn ?? false]); ?>
+            <?php View::render('partials/listing-card', ['item' => $item, 'favoriteIds' => $favoriteIds, 'loggedIn' => $loggedIn]); ?>
         <?php endforeach; ?>
     </div>
     <?php
