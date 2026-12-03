@@ -1,17 +1,13 @@
 <?php
 
-$navUser = Auth::user();
-$current = basename($_SERVER['SCRIPT_NAME'] ?? '');
-$active = fn (string ...$pages): string => in_array($current, $pages, true) ? ' active" aria-current="page' : '';
-$navUnread = 0;
-if ($navUser) {
-    try {
-        $navUnread = (new Conversation(Database::connection()))->unreadCount((int) $navUser['id']);
-    } catch (PDOException $e) {
-        // Messaging tables missing (migration not run yet): the rest of the site keeps working.
-        error_log('CampusCart: unread count unavailable: ' . $e->getMessage());
-    }
-}
+/*
+ * Main navigation, rendered by layouts/main. Variables:
+ *   $navUser      the logged-in user, or null for guests
+ *   $navUnread    unread messages for the badge
+ *   $currentPage  file name of the current page, e.g. 'browse.php'
+ */
+
+$active = fn (string ...$pages): string => in_array($currentPage, $pages, true) ? ' active" aria-current="page' : '';
 $navBadge = static fn (int $count): string => '<span class="badge rounded-pill text-bg-danger nav-badge" data-unread-badge'
     . ($count < 1 ? ' hidden' : '') . '>' . ($count > 99 ? '99+' : $count) . '</span>';
 ?>
