@@ -1,8 +1,8 @@
 <?php
 
 /*
- * Results grid + pagination, or an empty state.
- * Expects: $result (from Listing::search), $filters (SearchFilters),
+ * Results grid + pagination, or an empty state (browse.php and api/search.php).
+ * Variables: $result (from Listing::search), $filters (SearchFilters),
  *          $favoriteIds, $loggedIn, $pagePath
  */
 ?>
@@ -22,9 +22,11 @@
         <?php endforeach; ?>
     </div>
     <?php
-    $page = $result['page'];
-    $pages = $result['pages'];
-    $baseQuery = $filters->toQuery(false);
-    require __DIR__ . '/pagination.php';
+    View::render('partials/pagination', [
+        'page'      => $result['page'],
+        'pages'     => $result['pages'],
+        'baseQuery' => $filters->toQuery(false),
+        'pagePath'  => $pagePath,
+    ]);
     ?>
 <?php endif; ?>

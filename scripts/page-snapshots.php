@@ -74,6 +74,7 @@ function pagesFor(array $ids): array
             'browse'             => 'browse.php',
             'browse-search'      => 'browse.php?q=Snapshot',
             'browse-category'    => "browse.php?category=$cat&sort=price_asc",
+            'browse-page-2'      => 'browse.php?page=2',
             'categories'         => 'categories.php',
             'ai-search'          => 'ai-search.php',
             'listing'            => "listing.php?id=$l",
@@ -118,6 +119,7 @@ function pagesFor(array $ids): array
             'users'            => 'admin/users.php',
             'listings'         => 'admin/listings.php',
             'listings-search'  => 'admin/listings.php?q=Snapshot',
+            'listings-page-2'  => 'admin/listings.php?page=2',
             'categories'       => 'admin/categories.php',
             'reports'          => 'admin/reports.php',
             'reports-all'      => 'admin/reports.php?status=all',
@@ -159,6 +161,17 @@ function createSnapshotData(PDO $pdo): array
         'category_id'    => $category,
     ]);
     $listings->markSold($sold, $seller);
+    // Enough listings for a second page on Browse (12 per page) and Admin > Listings (20 per page).
+    $books = (int) $pdo->query("SELECT id FROM categories WHERE name = 'Books and Textbooks'")->fetchColumn();
+    for ($i = 1; $i <= 22; $i++) {
+        $listings->create($seller, [
+            'title'          => sprintf('Snapshot filler textbook %02d', $i),
+            'description'    => 'Filler listing so that the pagination links are part of the snapshots.',
+            'price'          => (string) (100 + $i),
+            'item_condition' => 'good',
+            'category_id'    => $books,
+        ]);
+    }
     $courseId = (int) $pdo->query('SELECT MIN(id) FROM courses')->fetchColumn();
     (new Course($pdo))->setForListing($listing, [$courseId]);
 

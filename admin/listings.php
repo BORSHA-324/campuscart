@@ -112,9 +112,10 @@ require __DIR__ . '/../views/layouts/admin-header.php';
     </div>
 </div>
 <?php
-$page = $result['page'];
-$pages = $result['pages'];
-$baseQuery = array_filter(['status' => $status, 'q' => $q]);
-$pagePath = 'admin/listings.php';
-require __DIR__ . '/../includes/partials/pagination.php';
+View::render('partials/pagination', [
+    'page'      => $result['page'],
+    'pages'     => $result['pages'],
+    'baseQuery' => array_filter(['status' => $status, 'q' => $q]),
+    'pagePath'  => 'admin/listings.php',
+]);
 require __DIR__ . '/../views/layouts/admin-footer.php';
