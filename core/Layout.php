@@ -21,9 +21,6 @@ final class Layout
     public const SITE_TITLE = 'CampusCart · Student second-hand marketplace';
     public const SITE_DESCRIPTION = 'Buy and sell second-hand textbooks, notes, calculators and student essentials within your campus community.';
 
-    /** The page settings that pages and controllers may pass. */
-    public const PAGE_KEYS = ['pageTitle', 'pageDescription', 'pageScripts', 'bodyClass', 'adminPage'];
-
     /** Prints a main-site page: header, navbar, the page's HTML, footer. */
     public static function renderSite(string $content, array $page = []): void
     {

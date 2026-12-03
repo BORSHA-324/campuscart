@@ -110,7 +110,7 @@ campuscart/
 ├── models/           data and business rules: User, Listing, ..., validators, AIService, and the
 │                     services AuthService, ListingService, ProfileService, Moderation,
 │                     DashboardStats, AIAssistant
-├── views/layouts/    header, navbar, footer, admin-header, admin-footer
+├── views/layouts/    main (site layout), navbar, admin (admin layout)
 ├── includes/         bootstrap, partials, helper functions
 ├── assets/           css/app.css, js/*.js, images/, vendor/ (Bootstrap, icons, Chart.js, font)
 ├── config/           database settings (read from .env)
