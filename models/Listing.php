@@ -41,6 +41,15 @@ class Listing
     {
     }
 
+    /** Hidden listings are only visible to their seller and to administrators. */
+    public static function isVisibleTo(array $listing, ?array $user): bool
+    {
+        if ($listing['status'] !== 'hidden') {
+            return true;
+        }
+        return $user !== null && ((int) $user['id'] === (int) $listing['seller_id'] || $user['role'] === 'admin');
+    }
+
     /** Creates a listing for the given seller and returns its id. */
     public function create(int $sellerId, array $input): int
     {

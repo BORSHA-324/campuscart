@@ -1,15 +1,14 @@
 <?php
 
 /*
- * Shared form for sell.php (create) and edit-listing.php (edit).
- * Expects: $values (form values), $errors, $categories, $selectedCourses,
- *          $existingImages (edit only), $formAction, $submitLabel, $aiEnabled
+ * Shared listing form (views/listings/create and edit), rendered by ListingController.
+ * Variables: $values (form values), $errors, $categories, $selectedCourses,
+ *            $existingImages (edit only), $formAction, $submitLabel, $aiEnabled, $maxMb
  */
 
 $existingImages ??= [];
 $removeImages = array_map('intval', (array) ($values['remove_images'] ?? []));
 $slotsLeft = Listing::MAX_IMAGES - count($existingImages);
-$maxMb = Env::getInt('UPLOAD_MAX_FILE_MB', 5);
 ?>
 <?php if ($errors) : ?>
     <div class="alert alert-danger" role="alert" data-testid="form-errors">

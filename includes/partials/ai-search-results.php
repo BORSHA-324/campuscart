@@ -36,7 +36,7 @@ $pagePath = 'ai-search.php';
 <?php else : ?>
     <div class="product-grid">
         <?php foreach ($result['items'] as $item) : ?>
-            <?php require __DIR__ . '/listing-card.php'; ?>
+            <?php View::render('partials/listing-card', ['item' => $item, 'favoriteIds' => $favoriteIds ?? [], 'loggedIn' => $loggedIn ?? false]); ?>
         <?php endforeach; ?>
     </div>
     <?php
