@@ -106,9 +106,12 @@ campuscart/
 ├── favorites.php, messages.php                                          saved items, private chats
 ├── admin/            dashboard, users, listings, categories, reports, exports
 ├── api/              JSON endpoints: search, favorite, report, courses, messages, 4 AI endpoints
-├── classes/          models (User, Listing, ...) and helpers (Auth, Csrf, ImageUploader, AIService, ...)
-├── controllers/      AuthController, ListingController, ProfileController, AdminController, AIController
-├── includes/         bootstrap, layout templates, partials, helper functions
+├── core/             framework parts: Database, Env, Auth, Csrf, Flash, RateLimiter, View, Controller
+├── models/           data and business rules: User, Listing, ..., validators, AIService, and the
+│                     services AuthService, ListingService, ProfileService, Moderation,
+│                     DashboardStats, AIAssistant
+├── views/layouts/    header, navbar, footer, admin-header, admin-footer
+├── includes/         bootstrap, partials, helper functions
 ├── assets/           css/app.css, js/*.js, images/, vendor/ (Bootstrap, icons, Chart.js, font)
 ├── config/           database settings (read from .env)
 ├── sql/              schema.sql (10 tables + seed data), migrations/ for existing databases
@@ -133,7 +136,8 @@ campuscart/
 - Messages: only the conversation's buyer and seller can read or write (checked in SQL; anyone
   else gets 404); sellers cannot message themselves; text is validated (1–2000 characters,
   invisible control characters removed) and always shown as plain text.
-- `.env`, `config/`, `classes/`, `tests/`, `sql/` and other internal files return 403 over HTTP.
+- `.env`, `config/`, `core/`, `models/`, `views/`, `tests/`, `sql/` and other internal files return
+  403 over HTTP.
 - Admin pages and APIs check the role on the server for every request.
 
 ## Listing rules

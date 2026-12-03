@@ -17,7 +17,7 @@ if (is_post()) {
     require_csrf();
     $email = (string) ($_POST['email'] ?? '');
     try {
-        $controller = new AuthController(Database::connection(), RateLimiter::default(), client_ip());
+        $controller = new AuthService(Database::connection(), RateLimiter::default(), client_ip());
         $user = $controller->login($_POST);
         Flash::set('success', 'Welcome back, ' . $user['name'] . '!');
         redirect($next);
@@ -28,7 +28,7 @@ if (is_post()) {
 
 $pageTitle = 'Log in';
 $pageDescription = 'Log in to CampusCart to sell items, save favorites and contact sellers.';
-require __DIR__ . '/includes/header.php';
+require __DIR__ . '/views/layouts/header.php';
 ?>
 <main id="main" class="container auth-wrap">
     <div class="surface surface-pad auth-card">
@@ -58,4 +58,4 @@ require __DIR__ . '/includes/header.php';
         </form>
     </div>
 </main>
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/views/layouts/footer.php'; ?>

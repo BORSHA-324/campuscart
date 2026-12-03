@@ -25,8 +25,7 @@
     <source>
         <include>
             <directory>core</directory>
-            <directory>classes</directory>
-            <directory>controllers</directory>
+            <directory>models</directory>
         </include>
     </source>
 </phpunit>

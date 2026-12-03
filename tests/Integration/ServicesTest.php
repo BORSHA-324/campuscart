@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 /**
- * Controller workflows with the real database: listing creation with photos
- * (including rollback), moderation decisions, and AI features with a fake
+ * Service workflows (ListingService, Moderation, DashboardStats, AIAssistant)
+ * with the real database: listing creation with photos (including rollback), moderation decisions, and AI features with a fake
  * Gemini service (no internet or API key needed).
  */
-final class ControllersTest extends IntegrationTestCase
+final class ServicesTest extends IntegrationTestCase
 {
     private string $root;
     private string $fixtures;
@@ -61,7 +61,7 @@ final class ControllersTest extends IntegrationTestCase
     public function testCreateListingWithPhotosAndCourses(): void
     {
         $seller = $this->createUser();
-        $controller = new ListingController($this->pdo, $this->uploader());
+        $controller = new ListingService($this->pdo, $this->uploader());
         $id = $controller->create($seller, self::listingInput(['course_ids' => ['1', '2']]), $this->files('product-blue.png', 'product-green.png'));
 
         $listing = new Listing($this->pdo);
@@ -73,7 +73,7 @@ final class ControllersTest extends IntegrationTestCase
     public function testInvalidPhotoMeansNothingIsSaved(): void
     {
         $seller = $this->createUser();
-        $controller = new ListingController($this->pdo, $this->uploader());
+        $controller = new ListingService($this->pdo, $this->uploader());
         $this->assertValidationError('images', fn () => $controller->create($seller, self::listingInput(), $this->files('product-blue.png', 'not-an-image.jpg')));
         $this->assertSame([], (new Listing($this->pdo))->getBySeller($seller));
         $this->assertSame([], $this->storedFiles());
@@ -81,7 +81,7 @@ final class ControllersTest extends IntegrationTestCase
 
     public function testFieldAndPhotoErrorsAreReportedTogether(): void
     {
-        $controller = new ListingController($this->pdo, $this->uploader());
+        $controller = new ListingService($this->pdo, $this->uploader());
         try {
             $controller->create($this->createUser(), self::listingInput(['title' => 'x']), $this->files('polyglot.png'));
             $this->fail('Expected ValidationException');
@@ -94,7 +94,7 @@ final class ControllersTest extends IntegrationTestCase
     {
         $seller = $this->createUser();
         $calls = 0;
-        $controller = new ListingController($this->pdo, $this->uploader(function ($a, $b) use (&$calls) {
+        $controller = new ListingService($this->pdo, $this->uploader(function ($a, $b) use (&$calls) {
             return ++$calls === 1 ? copy($a, $b) : false; // second file fails to save
         }));
         try {
@@ -109,7 +109,7 @@ final class ControllersTest extends IntegrationTestCase
     public function testUpdateRemovesSelectedPhotosOnlyFromOwnListing(): void
     {
         $seller = $this->createUser();
-        $controller = new ListingController($this->pdo, $this->uploader());
+        $controller = new ListingService($this->pdo, $this->uploader());
         $id = $controller->create($seller, self::listingInput(), $this->files('product-blue.png', 'product-green.png'));
         $otherId = $controller->create($this->createUser(), self::listingInput(), $this->files('product-blue.png'));
 
@@ -128,7 +128,7 @@ final class ControllersTest extends IntegrationTestCase
     public function testDeleteRemovesFilesFromDisk(): void
     {
         $seller = $this->createUser();
-        $controller = new ListingController($this->pdo, $this->uploader());
+        $controller = new ListingService($this->pdo, $this->uploader());
         $id = $controller->create($seller, self::listingInput(), $this->files('product-blue.png'));
         $controller->delete($id, $seller);
         $this->assertSame([], $this->storedFiles());
@@ -149,7 +149,7 @@ final class ControllersTest extends IntegrationTestCase
     public function testAdminRestoreDismissesReports(): void
     {
         $id = $this->reportedListing();
-        $admin = new AdminController($this->pdo, $this->uploader());
+        $admin = new Moderation($this->pdo, $this->uploader());
         $admin->resolveListing($id, 'restore');
 
         $this->assertSame('available', (new Listing($this->pdo))->findById($id)['status']);
@@ -159,7 +159,7 @@ final class ControllersTest extends IntegrationTestCase
     public function testAdminKeepHiddenMarksReportsReviewed(): void
     {
         $id = $this->reportedListing();
-        (new AdminController($this->pdo, $this->uploader()))->resolveListing($id, 'keep_hidden');
+        (new Moderation($this->pdo, $this->uploader()))->resolveListing($id, 'keep_hidden');
 
         $this->assertSame('hidden', (new Listing($this->pdo))->findById($id)['status']);
         $this->assertSame(['reviewed'], array_values(array_unique(array_column((new Report($this->pdo))->getForListing($id), 'status'))));
@@ -169,7 +169,7 @@ final class ControllersTest extends IntegrationTestCase
     public function testAdminDeleteAndUnknownDecision(): void
     {
         $id = $this->reportedListing();
-        $admin = new AdminController($this->pdo, $this->uploader());
+        $admin = new Moderation($this->pdo, $this->uploader());
         $this->assertValidationError('decision', fn () => $admin->resolveListing($id, 'ban_seller'));
         $admin->resolveListing($id, 'delete');
         $this->assertNull((new Listing($this->pdo))->findById($id));
@@ -179,7 +179,7 @@ final class ControllersTest extends IntegrationTestCase
     {
         $adminId = $this->createUser('admin');
         (new User($this->pdo))->setRole($adminId, 'admin');
-        $admin = new AdminController($this->pdo, $this->uploader());
+        $admin = new Moderation($this->pdo, $this->uploader());
 
         $this->assertValidationError('role', fn () => $admin->setUserRole($adminId, $adminId, 'user'));
         $this->assertValidationError('user', fn () => $admin->deleteUser($adminId, $adminId));
@@ -188,9 +188,9 @@ final class ControllersTest extends IntegrationTestCase
 
     public function testDashboardStatsComeFromTheDatabase(): void
     {
-        $before = (new AdminController($this->pdo, $this->uploader()))->dashboardStats();
+        $before = (new DashboardStats($this->pdo))->collect();
         $this->createListing();
-        $after = (new AdminController($this->pdo, $this->uploader()))->dashboardStats();
+        $after = (new DashboardStats($this->pdo))->collect();
 
         $this->assertSame($before['listings']['total'] + 1, $after['listings']['total']);
         $this->assertSame($before['users'] + 1, $after['users']);
@@ -199,7 +199,7 @@ final class ControllersTest extends IntegrationTestCase
 
     // ------------------------------------------------------------ AI (fake Gemini)
 
-    private function ai(?string $answerJson, int $status = 200): AIController
+    private function ai(?string $answerJson, int $status = 200): AIAssistant
     {
         $service = $answerJson === null
             ? new AIService('', 'gemini-3.5-flash-lite')                         // not configured
@@ -208,7 +208,7 @@ final class ControllersTest extends IntegrationTestCase
                 'body'   => json_encode(['candidates' => [['content' => ['parts' => [['text' => $answerJson]]], 'finishReason' => 'STOP']]]),
             ]);
         $limiter = new RateLimiter(sys_get_temp_dir() . '/cc-ai-rate-' . bin2hex(random_bytes(4)));
-        return new AIController($this->pdo, $service, $limiter, 'test:' . bin2hex(random_bytes(4)));
+        return new AIAssistant($this->pdo, $service, $limiter, 'test:' . bin2hex(random_bytes(4)));
     }
 
     public function testPriceAdvisorUsesTheAIAnswer(): void

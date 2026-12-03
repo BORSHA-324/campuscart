@@ -14,7 +14,7 @@ $error = null;
 
 if ($query !== '') {
     try {
-        $controller = new AIController($pdo, $ai, RateLimiter::default(), $loggedIn ? 'user:' . Auth::id() : 'ip:' . client_ip());
+        $controller = new AIAssistant($pdo, $ai, RateLimiter::default(), $loggedIn ? 'user:' . Auth::id() : 'ip:' . client_ip());
         $outcome = $controller->searchListings($query, $page);
     } catch (ValidationException $e) {
         $error = $e->getMessage();
@@ -26,7 +26,7 @@ $examples = ['Need programming books for first semester CSE', 'Cheap scientific 
 $pageTitle = 'AI search';
 $pageDescription = 'Describe what you need in plain words and CampusCart finds matching second-hand listings.';
 $pageScripts = ['ai-search.js'];
-require __DIR__ . '/includes/header.php';
+require __DIR__ . '/views/layouts/header.php';
 ?>
 <main id="main" class="container pb-5">
     <div class="page-header text-center mx-auto" style="max-width: 46rem">
@@ -58,4 +58,4 @@ require __DIR__ . '/includes/header.php';
         <?php endif; ?>
     </div>
 </main>
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/views/layouts/footer.php'; ?>

@@ -11,7 +11,7 @@ declare(strict_types=1);
  *  3. smartSearch()          turns a sentence into search filters for real listings
  *  4. checkListing()         risk hints for administrators (no automatic action)
  */
-class AIController
+class AIAssistant
 {
     public function __construct(
         private PDO $pdo,

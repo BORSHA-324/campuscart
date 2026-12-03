@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /** Profile changes for the logged-in user: name and password. */
-class ProfileController
+class ProfileService
 {
     private User $users;
 

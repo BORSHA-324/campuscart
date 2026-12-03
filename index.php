@@ -26,7 +26,7 @@ $others = array_values(array_filter($categories, fn ($c) => !in_array($c['name']
 $homeCategories = array_slice(array_merge($featured, $others), 0, 8);
 
 $pageDescription = 'CampusCart is a student marketplace for second-hand textbooks, notes, calculators, electronics and dorm essentials.';
-require __DIR__ . '/includes/header.php';
+require __DIR__ . '/views/layouts/header.php';
 ?>
 <main id="main">
     <section class="hero">
@@ -151,4 +151,4 @@ require __DIR__ . '/includes/header.php';
         </div>
     </section>
 </main>
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/views/layouts/footer.php'; ?>

@@ -9,7 +9,7 @@ Status values: **Not Started Â· In Progress Â· Implemented Â· Tested Â· 
 | 1   | PHP unit testing           | PHPUnit 11.5 (Composer)               | `phpunit.xml`, `tests/Unit/`, `tests/Integration/`                                      | `vendor\bin\phpunit` â†’ 274 tests, 672 assertions, all OK (re-run 2026-12-03 on PHP 8.5) | Verified                                                   |
 | 2   | Browser automation         | Playwright 1.65, Chromium             | `playwright.config.js`, `tests/e2e/*.spec.js`                                           | `npm run test:e2e` â†’ 30 passed (2026-12-03); HTML report                                | Verified                                                   |
 | 3   | End-to-end workflows 1â€“5 | Playwright                            | `auth` (W1), `listings` (W2), `favorites` (W3), `reports` (W4), `admin` (W5) `.spec.js` | All five workflow tests passed                                                            | Verified                                                   |
-| 4   | Test case documentation    | Markdown                              | `tests/test-cases.md`                                                                   | 118 cases, actual results recorded, untested ones marked                                  | Verified                                                   |
+| 4   | Test case documentation    | Markdown                              | `tests/test-cases.md`                                                                   | 122 cases, actual results recorded, untested ones marked                                  | Verified                                                   |
 | 5   | JavaScript linting         | ESLint 9 (flat config)                | `eslint.config.js`, `npm run lint:js`                                                   | 0 problems                                                                                | Verified                                                   |
 | 6   | Code formatting            | Prettier 3                            | `.prettierrc.json`, `.prettierignore`, `npm run format:check`                           | "All matched files use Prettier code style!"                                              | Verified                                                   |
 | 7   | PHP coding standard        | PHP_CodeSniffer 3.13, PSR-12          | `phpcs.xml`, `vendor\bin\phpcs`                                                         | 0 errors, 0 warnings                                                                      | Verified                                                   |
@@ -71,7 +71,7 @@ accessibility, best practices and SEO. It cannot reach `localhost`, so it is run
 3. _What happens if three students report at the same moment?_ â€” The listing row is locked with
    `SELECT â€¦ FOR UPDATE`; the concurrency test showed that without it 5 reports were accepted and the
    listing was never hidden.
-4. _Why is the AI not trusted?_ â€” Every answer is validated (`AIController::validateâ€¦`), only real
+4. _Why is the AI not trusted?_ â€” Every answer is validated (`AIAssistant::validateâ€¦`), only real
    categories/courses are used, results are always real listings, and the user or admin decides.
 5. _What if Gemini is down?_ â€” Price advisor falls back to statistics of real listings, smart search to
    keyword search; the rest of the site never depends on AI.

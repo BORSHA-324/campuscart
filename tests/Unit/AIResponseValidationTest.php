@@ -12,7 +12,7 @@ final class AIResponseValidationTest extends TestCase
 {
     public function testValidPriceAdviceIsKept(): void
     {
-        $advice = AIController::validatePriceAdvice([
+        $advice = AIAssistant::validatePriceAdvice([
             'min_price' => 800, 'max_price' => 1200, 'suggested_price' => 1000, 'confidence' => 'medium', 'explanation' => 'Similar calculators sold for 800-1200.',
         ]);
         $this->assertSame(800.0, $advice['min_price']);
@@ -22,7 +22,7 @@ final class AIResponseValidationTest extends TestCase
 
     public function testPriceAdviceIsRepaired(): void
     {
-        $advice = AIController::validatePriceAdvice([
+        $advice = AIAssistant::validatePriceAdvice([
             'min_price' => 1200, 'max_price' => 800, 'suggested_price' => 5000, 'confidence' => 'certain', 'explanation' => 'x',
         ]);
         $this->assertSame(800.0, $advice['min_price'], 'min and max are swapped back');
@@ -42,7 +42,7 @@ final class AIResponseValidationTest extends TestCase
             ] as $bad
         ) {
             try {
-                AIController::validatePriceAdvice($bad + ['confidence' => 'low', 'explanation' => 'x']);
+                AIAssistant::validatePriceAdvice($bad + ['confidence' => 'low', 'explanation' => 'x']);
                 $this->fail('Accepted ' . json_encode($bad));
             } catch (AIException $e) {
                 $this->assertSame(AIException::INVALID_RESPONSE, $e->reason);
@@ -52,12 +52,12 @@ final class AIResponseValidationTest extends TestCase
 
     public function testPriceStatistics(): void
     {
-        $stats = AIController::priceStats([100, 400, 200, 300, 500]);
+        $stats = AIAssistant::priceStats([100, 400, 200, 300, 500]);
         $this->assertSame(5, $stats['count']);
         $this->assertSame(300.0, $stats['median']);
         $this->assertSame(200.0, $stats['q1']);
         $this->assertSame(400.0, $stats['q3']);
-        $this->assertSame(0, AIController::priceStats([])['count']);
+        $this->assertSame(0, AIAssistant::priceStats([])['count']);
     }
 
     public function testComparablesPreferSimilarTitles(): void
@@ -67,25 +67,25 @@ final class AIResponseValidationTest extends TestCase
             ['title' => 'Casio fx-991EX calculator', 'price' => '1100'],
             ['title' => 'Casio calculator old', 'price' => '600'],
         ];
-        $ranked = AIController::rankComparables('Casio fx-991EX', $rows, 2);
+        $ranked = AIAssistant::rankComparables('Casio fx-991EX', $rows, 2);
         $this->assertSame(['Casio fx-991EX calculator', 'Casio calculator old'], array_column($ranked, 'title'));
-        $this->assertCount(3, AIController::rankComparables('Unrelated thing', $rows, 10), 'falls back to all rows');
+        $this->assertCount(3, AIAssistant::rankComparables('Unrelated thing', $rows, 10), 'falls back to all rows');
     }
 
     public function testDescriptionIsCleanedAndChecked(): void
     {
         $this->assertSame(
             "Casio calculator\nWorks well, used for two semesters.",
-            AIController::validateDescription(['description' => "## Casio calculator\r\nWorks **well**, used for two semesters."])
+            AIAssistant::validateDescription(['description' => "## Casio calculator\r\nWorks **well**, used for two semesters."])
         );
         $this->expectException(AIException::class);
-        AIController::validateDescription(['description' => 'Too short']);
+        AIAssistant::validateDescription(['description' => 'Too short']);
     }
 
     public function testSmartSearchKeepsOnlyRealValues(): void
     {
         $categories = [['id' => 2, 'name' => 'Reference and Programming Books'], ['id' => 5, 'name' => 'Calculators']];
-        $result = AIController::validateSmartSearch(
+        $result = AIAssistant::validateSmartSearch(
             [
                 'keywords'    => ['programming', 'book', "'; DROP TABLE users; --", str_repeat('x', 60)],
                 'category'    => 'Reference and Programming Books',
@@ -113,7 +113,7 @@ final class AIResponseValidationTest extends TestCase
 
     public function testSmartSearchDropsInventedValues(): void
     {
-        $result = AIController::validateSmartSearch(
+        $result = AIAssistant::validateSmartSearch(
             ['keywords' => ['laptop'], 'category' => 'Spaceships', 'department' => 'Magic', 'semester' => 'Semester 99',
              'course_code' => 'FAKE999', 'condition' => 'mint', 'max_price' => -20],
             [['id' => 5, 'name' => 'Calculators']],
@@ -127,16 +127,16 @@ final class AIResponseValidationTest extends TestCase
     public function testSmartSearchWithNothingUsableFails(): void
     {
         $this->expectException(AIException::class);
-        AIController::validateSmartSearch(['keywords' => [], 'category' => 'Nope'], [], [], [], []);
+        AIAssistant::validateSmartSearch(['keywords' => [], 'category' => 'Nope'], [], [], [], []);
     }
 
     public function testRiskCheckValidation(): void
     {
-        $check = AIController::validateRiskCheck(['risk_level' => 'high', 'indicators' => ['Asks for payment before meeting', '', 'Price far below median'], 'explanation' => 'Two warning signs.']);
+        $check = AIAssistant::validateRiskCheck(['risk_level' => 'high', 'indicators' => ['Asks for payment before meeting', '', 'Price far below median'], 'explanation' => 'Two warning signs.']);
         $this->assertSame('high', $check['risk_level']);
         $this->assertSame(['Asks for payment before meeting', 'Price far below median'], $check['indicators']);
 
         $this->expectException(AIException::class);
-        AIController::validateRiskCheck(['risk_level' => 'ban the seller']);
+        AIAssistant::validateRiskCheck(['risk_level' => 'ban the seller']);
     }
 }

@@ -1,6 +1,6 @@
 <?php
 
-/* Test template: like includes/navbar.php, it defines its own $active helper. */
+/* Test template: like views/layouts/navbar.php, it defines its own $active helper. */
 
 $active = fn (string $page): string => $page === 'messages' ? 'active' : '';
 ?>

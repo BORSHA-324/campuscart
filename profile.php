@@ -11,7 +11,7 @@ $passwordErrors = [];
 
 if (is_post()) {
     require_csrf();
-    $controller = new ProfileController($pdo);
+    $controller = new ProfileService($pdo);
     try {
         if (($_POST['form'] ?? '') === 'name') {
             $controller->updateName((int) $user['id'], $_POST);
@@ -35,7 +35,7 @@ $statusCounts = array_count_values(array_column($myListings, 'status'));
 $favoriteCount = count((new Favorite($pdo))->getForUser((int) $user['id']));
 
 $pageTitle = 'Your profile';
-require __DIR__ . '/includes/header.php';
+require __DIR__ . '/views/layouts/header.php';
 ?>
 <main id="main" class="container pb-5">
     <div class="page-header d-flex align-items-center gap-3">
@@ -130,4 +130,4 @@ require __DIR__ . '/includes/header.php';
         <?php endif; ?>
     </div>
 </main>
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/views/layouts/footer.php'; ?>

@@ -20,7 +20,7 @@ if (is_post()) {
         require_csrf();
         $values = $_POST;
         try {
-            $controller = new ListingController($pdo, ImageUploader::default());
+            $controller = new ListingService($pdo, ImageUploader::default());
             $id = $controller->create((int) $user['id'], $_POST, $_FILES['images'] ?? null);
             Flash::set('success', 'Your listing is live!');
             redirect('listing.php', ['id' => $id]);
@@ -42,7 +42,7 @@ $submitLabel = 'Publish listing';
 
 $pageTitle = 'Sell an item';
 $pageScripts = ['listing-form.js'];
-require __DIR__ . '/includes/header.php';
+require __DIR__ . '/views/layouts/header.php';
 ?>
 <main id="main" class="container pb-5">
     <div class="page-header">
@@ -52,4 +52,4 @@ require __DIR__ . '/includes/header.php';
     </div>
     <?php require __DIR__ . '/includes/partials/listing-form.php'; ?>
 </main>
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/views/layouts/footer.php'; ?>

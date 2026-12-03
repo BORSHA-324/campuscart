@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 /**
- * Administrator actions. Every admin page checks the role with
+ * Administrator moderation actions. Every admin page checks the role with
  * Auth::requireAdmin() before calling these methods; this class adds the
  * rules about what an admin may do (e.g. not delete their own account).
  */
-class AdminController
+class Moderation
 {
     private User $users;
     private Listing $listings;
@@ -94,24 +94,5 @@ class AdminController
     public function setReportStatus(int $reportId, string $status): void
     {
         $this->reports->setStatus($reportId, $status);
-    }
-
-    /** Numbers for the dashboard cards and charts - all real database values. */
-    public function dashboardStats(): array
-    {
-        $counts = $this->listings->countByStatus();
-        $categories = (new Category($this->pdo))->getAllWithCounts();
-        usort($categories, fn ($a, $b) => (int) $b['listing_count'] <=> (int) $a['listing_count']);
-
-        return [
-            'users'           => $this->users->count(),
-            'admins'          => $this->users->countAdmins(),
-            'listings'        => $counts,
-            'pending_reports' => $this->reports->countPending(),
-            'flagged'         => count($this->reports->getFlaggedListings()),
-            'categories'      => $categories,
-            'by_month'        => $this->listings->countByMonth(6),
-            'favorites'       => (int) $this->pdo->query('SELECT COUNT(*) FROM favorites')->fetchColumn(),
-        ];
     }
 }

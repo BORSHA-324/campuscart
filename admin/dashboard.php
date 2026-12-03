@@ -7,7 +7,7 @@ require __DIR__ . '/../includes/app.php';
 Auth::requireAdmin(); // checked on the server for every admin page
 
 $pdo = Database::connection();
-$stats = (new AdminController($pdo, ImageUploader::default()))->dashboardStats();
+$stats = (new DashboardStats($pdo))->collect();
 $flagged = (new Report($pdo))->getFlaggedListings();
 $recent = (new Listing($pdo))->getForAdmin(null, '', 1, 6)['items'];
 
@@ -40,7 +40,7 @@ $kpis = [
 $pageTitle = 'Dashboard';
 $adminPage = 'dashboard';
 $pageScripts = ['vendor/chart.js/chart.umd.min.js'];
-require __DIR__ . '/../includes/admin-header.php';
+require __DIR__ . '/../views/layouts/admin-header.php';
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
     <div>
@@ -121,4 +121,4 @@ require __DIR__ . '/../includes/admin-header.php';
         </div>
     </div>
 </div>
-<?php require __DIR__ . '/../includes/admin-footer.php'; ?>
+<?php require __DIR__ . '/../views/layouts/admin-footer.php'; ?>

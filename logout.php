@@ -10,7 +10,7 @@ if (!is_post()) {
 }
 require_csrf();
 
-(new AuthController(Database::connection(), RateLimiter::default(), client_ip()))->logout();
+(new AuthService(Database::connection(), RateLimiter::default(), client_ip()))->logout();
 
 Auth::startSession(); // fresh session so the message below can be shown
 Flash::set('info', 'You have been logged out.');

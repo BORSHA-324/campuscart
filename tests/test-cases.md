@@ -24,6 +24,8 @@ Playwright **27 tests** (2 new homepage tests, TC-87 and TC-88) — all passed. 
 after adding phone contact and messaging (TC-89 to TC-107): PHPUnit **241 tests / 599 assertions**,
 Playwright **30 tests** — all passed. After MVC Phase 0 (core `View` and `Controller` classes): PHPUnit **274 tests / 672 assertions**, Playwright **30 tests**, all 49 page snapshots identical to the baseline. After the colour redesign (TC-108 to TC-113): the
 same PHPUnit and Playwright results, and the snapshots differ only by the intended colour markup.
+After MVC Phase 1 (files moved into `core/`, `models/` and `views/layouts/`; TC-119 to TC-122):
+PHPUnit **292 tests / 698 assertions**, Playwright **30 tests**, all 49 page snapshots identical.
 
 Legend for _Automated by_: **U** = PHPUnit unit test, **I** = PHPUnit integration test (real MySQL),
 **E** = Playwright browser test, **M** = manual check (browser or curl).
@@ -188,18 +190,27 @@ Legend for _Automated by_: **U** = PHPUnit unit test, **I** = PHPUnit integratio
 | TC-117 | PHP and MySQL use the same timezone              | Both clocks agree; MySQL session zone = PHP offset (+06:00)                                                    | PHP 21:55, MySQL 21:55, Windows 21:55                                                                                              | I            | Pass   |
 | TC-118 | Sidebar wording                                  | just now / N minutes / N hours (today) / Yesterday / N days / date                                             | 16 cases incl. midnight and last year                                                                                              | U            | Pass   |
 
+## MVC refactor
+
+| ID     | Scenario                                                     | Expected result                                                                                                | Actual result                                                                              | Automated by | Status |
+| ------ | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------ | ------ |
+| TC-119 | Phase 1: every page gives the same HTML after the file moves | 49 page snapshots (guest, student, admin) identical to the copies saved just before Phase 1                    | `compare phase1-before`: all 49 pages identical                                            | M (script)   | Pass   |
+| TC-120 | Phase 1: classes load from the new folders                   | The autoloader finds classes in `core/` and `models/`; nothing is left in `classes/` or the old `controllers/` | 292 PHPUnit tests and 30 Playwright tests pass; `php -l` clean on every PHP file           | U, I, E      | Pass   |
+| TC-121 | Phase 1: same addresses                                      | Every page, API and admin address unchanged                                                                    | Home, Browse, Login, API search 200; admin page redirects guests to login (303), as before | M (curl), E  | Pass   |
+| TC-122 | Phase 1: new folders are private                             | `core/`, `models/`, `views/`, `classes/`, `controllers/` and files inside → 403                                | All 403                                                                                    | M (curl)     | Pass   |
+
 ## Security headers, responsive design, environment
 
-| ID    | Scenario                               | Expected result                                                                | Actual result                                  | Automated by | Status     |
-| ----- | -------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------- | ------------ | ---------- |
-| TC-73 | Private files over HTTP                | `.env`, `config/`, `classes/`, `tests/`, `sql/`, `Dockerfile`, `.github` → 403 | All 403                                        | M (curl)     | Pass       |
-| TC-74 | Page cannot be framed                  | Blocked by `X-Frame-Options` / CSP                                             | Iframe blocked in browser                      | M            | Pass       |
-| TC-75 | Mobile 375 px, no horizontal scrolling | Page width = screen width                                                      | Home, Browse, Listing, AI search: 375 = 375    | M            | Pass       |
-| TC-76 | Desktop layout                         | Clean layout, no wrapping navbar                                               | Navbar wrapped at ~1000 px → fixed, re-checked | M            | Pass       |
-| TC-77 | Tablet (768 px) layout                 | Usable layout                                                                  | Homepage: 4 category columns, no overflow      | M            | Pass       |
-| TC-78 | Docker: `docker compose up`            | App on http://localhost:8080                                                   | Docker is not installed on the development PC  | –            | Not Tested |
-| TC-79 | GitHub Actions run                     | Green run on push                                                              | Repository not on GitHub yet                   | –            | Not Tested |
-| TC-80 | Google PageSpeed Insights              | Scores recorded                                                                | Needs a public URL                             | –            | Not Tested |
+| ID    | Scenario                               | Expected result                                                                                  | Actual result                                  | Automated by | Status     |
+| ----- | -------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------- | ------------ | ---------- |
+| TC-73 | Private files over HTTP                | `.env`, `config/`, `core/`, `models/`, `views/`, `tests/`, `sql/`, `Dockerfile`, `.github` → 403 | All 403                                        | M (curl)     | Pass       |
+| TC-74 | Page cannot be framed                  | Blocked by `X-Frame-Options` / CSP                                                               | Iframe blocked in browser                      | M            | Pass       |
+| TC-75 | Mobile 375 px, no horizontal scrolling | Page width = screen width                                                                        | Home, Browse, Listing, AI search: 375 = 375    | M            | Pass       |
+| TC-76 | Desktop layout                         | Clean layout, no wrapping navbar                                                                 | Navbar wrapped at ~1000 px → fixed, re-checked | M            | Pass       |
+| TC-77 | Tablet (768 px) layout                 | Usable layout                                                                                    | Homepage: 4 category columns, no overflow      | M            | Pass       |
+| TC-78 | Docker: `docker compose up`            | App on http://localhost:8080                                                                     | Docker is not installed on the development PC  | –            | Not Tested |
+| TC-79 | GitHub Actions run                     | Green run on push                                                                                | Repository not on GitHub yet                   | –            | Not Tested |
+| TC-80 | Google PageSpeed Insights              | Scores recorded                                                                                  | Needs a public URL                             | –            | Not Tested |
 
 ## Bugs found by testing
 

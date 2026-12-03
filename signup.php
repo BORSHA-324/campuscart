@@ -15,7 +15,7 @@ if (is_post()) {
     require_csrf();
     $values = ['name' => (string) ($_POST['name'] ?? ''), 'email' => (string) ($_POST['email'] ?? '')];
     try {
-        $controller = new AuthController(Database::connection(), RateLimiter::default(), client_ip());
+        $controller = new AuthService(Database::connection(), RateLimiter::default(), client_ip());
         $user = $controller->register($_POST);
         Flash::set('success', 'Welcome to CampusCart, ' . $user['name'] . '! Your account is ready.');
         redirect('index.php');
@@ -26,7 +26,7 @@ if (is_post()) {
 
 $pageTitle = 'Create an account';
 $pageDescription = 'Create a free CampusCart account to buy and sell second-hand study essentials.';
-require __DIR__ . '/includes/header.php';
+require __DIR__ . '/views/layouts/header.php';
 ?>
 <main id="main" class="container auth-wrap">
     <div class="row g-4 w-100 align-items-stretch justify-content-center mx-0">
@@ -89,4 +89,4 @@ require __DIR__ . '/includes/header.php';
         </div>
     </div>
 </main>
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/views/layouts/footer.php'; ?>

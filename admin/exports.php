@@ -15,7 +15,7 @@ $icons = ['users' => 'people', 'listings' => 'grid', 'reports' => 'flag'];
 
 $pageTitle = 'Exports';
 $adminPage = 'exports';
-require __DIR__ . '/../includes/admin-header.php';
+require __DIR__ . '/../views/layouts/admin-header.php';
 ?>
 <h1 class="h3 mb-1">Exports</h1>
 <p class="text-muted">Download current data as CSV (for Excel) or PDF. Password hashes are never exported.</p>
@@ -35,4 +35,4 @@ require __DIR__ . '/../includes/admin-header.php';
         </div>
     <?php endforeach; ?>
 </div>
-<?php require __DIR__ . '/../includes/admin-footer.php'; ?>
+<?php require __DIR__ . '/../views/layouts/admin-footer.php'; ?>

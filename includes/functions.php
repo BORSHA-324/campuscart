@@ -239,7 +239,7 @@ function render_error_page(int $code, string $title, string $message): never
 {
     http_response_code($code);
     $pageTitle = $title;
-    require APP_ROOT . '/includes/header.php';
+    require APP_ROOT . '/views/layouts/header.php';
     ?>
     <main id="main" class="container py-5">
         <div class="empty-state mx-auto my-5">
@@ -251,7 +251,7 @@ function render_error_page(int $code, string $title, string $message): never
         </div>
     </main>
     <?php
-    require APP_ROOT . '/includes/footer.php';
+    require APP_ROOT . '/views/layouts/footer.php';
     exit;
 }
 

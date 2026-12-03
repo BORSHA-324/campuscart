@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 /**
  * Handles registration, login and logout requests.
- * Pages call these methods with the submitted form data; the controller
+ * Pages call these methods with the submitted form data; this service
  * applies rate limits, talks to the User model and manages the session.
  */
-class AuthController
+class AuthService
 {
     // Failed logins: 5 per email+IP and 30 per IP in 15 minutes.
     private const LOGIN_WINDOW = 900;
