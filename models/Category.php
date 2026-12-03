@@ -5,8 +5,23 @@ declare(strict_types=1);
 /** Data access and rules for the categories table. */
 class Category
 {
+    /** The core categories shown on the homepage (the Categories page lists all of them). */
+    public const HOMEPAGE_FEATURED = ['Books and Textbooks', 'Study Notes and Materials', 'Calculators', 'Lab Equipment',
+        'Electronics and Gadgets', 'Computer Accessories', 'Stationery and Supplies', 'Furniture and Dorm Essentials'];
+
     public function __construct(private PDO $pdo)
     {
+    }
+
+    /**
+     * Homepage selection: the featured categories first (in database order), then, if
+     * one was renamed or removed, the next other categories fill the free places.
+     */
+    public static function pickForHomepage(array $categories, int $limit = 8): array
+    {
+        $featured = array_values(array_filter($categories, fn ($c) => in_array($c['name'], self::HOMEPAGE_FEATURED, true)));
+        $others = array_values(array_filter($categories, fn ($c) => !in_array($c['name'], self::HOMEPAGE_FEATURED, true)));
+        return array_slice(array_merge($featured, $others), 0, $limit);
     }
 
     public function getAll(): array
