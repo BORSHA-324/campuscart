@@ -162,8 +162,10 @@ function createSnapshotData(PDO $pdo): array
     ]);
     $listings->markSold($sold, $seller);
     // Enough listings for a second page on Browse (12 per page) and Admin > Listings (20 per page).
+    // SNAPSHOT_FILLERS=0 recreates the smaller data set of the snapshots saved before MVC Phase 5.
     $books = (int) $pdo->query("SELECT id FROM categories WHERE name = 'Books and Textbooks'")->fetchColumn();
-    for ($i = 1; $i <= 22; $i++) {
+    $fillers = getenv('SNAPSHOT_FILLERS') === false ? 22 : max(0, (int) getenv('SNAPSHOT_FILLERS'));
+    for ($i = 1; $i <= $fillers; $i++) {
         $listings->create($seller, [
             'title'          => sprintf('Snapshot filler textbook %02d', $i),
             'description'    => 'Filler listing so that the pagination links are part of the snapshots.',

@@ -705,3 +705,71 @@ new names. Their code is unchanged. The project keeps plain class names without 
 | URLs (curl)                  | –                          | pages 200, admin redirects guests (303), as before |
 | `core/`, `models/`, `views/` | –                          | 403 over HTTP                                      |
 | Test data                    | 0 test users left          | 0 test users left                                  |
+
+## Entry 16 — MVC Phases 2–10: controllers and views for every feature
+
+**Date:** 2026-12-04
+
+**Prompt used (summary):** "Complete all remaining phases of the approved MVC plan (Phase 2
+Authentication to Phase 10 final testing and documentation) in order, without asking after each
+phase. Keep every feature, URL, API, the database, authentication, CSRF, rate limits, UI, CSS, JS and
+colours. Models hold data and rules, views only HTML, controllers handle requests; core utilities stay
+in `core/`. After every phase run PHPUnit, Playwright, PHPCS, ESLint and Prettier, fix any failure,
+then commit the phase separately. Do not push. In Phase 10 write `docs/architecture.md`, update the
+README, AI_LOG and test documents, verify every page and API, and compare with the original HTML."
+
+**Decisions made by me:**
+
+- Follow the approved plan: one feature per phase, same URLs (each URL file becomes 3 lines that call a
+  controller action), no central router.
+- No PHP namespaces (as in Phase 1). The plan's `Admin\…Controller` classes are therefore named
+  `AdminDashboardController`, `AdminUserController`, … so they do not clash with the site controllers.
+- The layouts get their data (user, unread badge, pending reports, flash messages) from a new
+  `core/Layout` class, so no template queries the database.
+
+**Changed by AI, per phase:**
+
+| Phase                 | Commit    | What changed                                                                                                                                                                                                                                      |
+| --------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2 Authentication      | `4f61394` | `AuthController` (login, signup, logout), `ProfileController`; views `auth/`, `account/`. `core/Layout`, `layouts/main` and `layouts/admin`, `Controller::page()`/`adminPage()`; error page view. Temporary header/footer adapters for old pages. |
+| 3 Categories and Home | `3edeb6f` | `HomeController`, `CategoryController`; views `home/`, `categories/`; homepage rule moved to `Category::pickForHomepage()`.                                                                                                                       |
+| 4 Listings, Favorites | `02a17d2` | `ListingController` (show, create, edit, mine, action, courses), `FavoriteController` (index, toggle); views `listings/`, `favorites/`; card and form partials in `views/partials/`; `Listing::isVisibleTo()`.                                    |
+| 5 Search              | `625e50b` | `SearchController` (browse, results); search-results and pagination partials; snapshot tool gets 22 filler listings and two page-2 snapshots.                                                                                                     |
+| 6 Reports             | `20ccd6d` | `ReportController` (store); `Report::REASONS`, `Report::count()` (replaces raw SQL in the exports page).                                                                                                                                          |
+| 7 Messaging           | `d3160d6` | `MessageController` (index, start, conversations, messages); views `messages/`, conversation-list partial.                                                                                                                                        |
+| 8 AI features         | `7a64115` | `AIController` (searchPage, smartSearch, suggestPrice, generateDescription, checkListing); view `ai/search`; AI results partial (favourite lookup moved into the controller).                                                                     |
+| 9 Admin panel         | `a020aeb` | Six `Admin…Controller` classes for the 8 admin files; views `admin/`; templates no longer read `$_GET`/`$_POST`; adapters deleted; `ArchitectureTest`.                                                                                            |
+| 10 Checks and docs    | this one  | `docs/architecture.md` (diagram, folder jobs, request flow, feature table), README structure, this entry, TC-123 to TC-134, teacher requirements; `SNAPSHOT_FILLERS=0` to recreate the old snapshot data set.                                     |
+
+**Problems found and fixed:**
+
+1. Phase 5: Playwright failed on the AI search page. `ai-search-results.php` still loaded
+   `pagination.php` with a relative path after the partial moved. The page snapshots had not caught it
+   because they never open the AI page with a search (it calls Gemini). Fixed with
+   `View::render('partials/pagination', …)`; afterwards I checked that no template includes files by path
+   any more, and added `ArchitectureTest`, which fails if a template uses `require`/`include`.
+2. To compare more pages, the snapshots of the Phase 1 code were taken again from a temporary git
+   worktree of commit `8321d93`. The first try differed only in line endings (the worktree was checked out
+   with CRLF); a checkout with LF endings gave a fair comparison.
+3. Phase 6: my first test for the report reasons reported one listing four times; the third report hides
+   the listing, so the fourth was refused (correct behaviour). I fixed the test, not the code.
+4. Small difference: `api/courses.php?q[]=x` (an array instead of text) now returns an empty list; before
+   it searched for the text "Array" and logged a PHP warning.
+
+**My modifications:** _(fill in what you change)_
+
+### Verification (2026-12-04)
+
+| Check                                       | Result                                                                                                    |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| PHPUnit after every phase                   | 299 → 303 → 309 → 309 → 311 → 311 → 311 → 376 tests, always 0 failures; final 376 tests / 1367 assertions |
+| Playwright after every phase                | 30 passed (Phase 5: 29 before the fix above, then 30)                                                     |
+| PHPCS / ESLint / Prettier after every phase | 0 errors                                                                                                  |
+| Pages vs HTML saved before the migration    | 49 of 49 identical (`SNAPSHOT_FILLERS=0 … compare phase1-before`); error page body: only whitespace       |
+| Pages vs the Phase 1 code (with pagination) | 51 of 51 identical, error page: only whitespace                                                           |
+| AI page and smart-search with a real answer | identical to the Phase 1 code                                                                             |
+| Every URL file, GET and POST as a guest     | 68 of 68 status codes and redirects identical                                                             |
+| Admin and student access (fixture accounts) | Admin pages 200, PDF export works, POST without CSRF token 403; student gets 403 on admin pages and APIs  |
+| Database, CSS, JS, dependencies, Docker, CI | No changes since commit `4caa936` (`.htaccess`: one comment); 10 tables                                   |
+| Security headers                            | CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, HttpOnly SameSite cookie unchanged    |
+| Test data                                   | 0 test users left                                                                                         |
