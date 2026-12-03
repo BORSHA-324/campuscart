@@ -46,6 +46,7 @@ final class ListingController extends Controller
             'isFavorite'         => $user !== null && $favorites->isFavorite((int) $user['id'], $id),
             'favoriteCount'      => $isOwner ? $favorites->countForListing($id) : 0,
             'hasReported'        => $user !== null && !$isOwner && (new Report($pdo))->hasReported($id, (int) $user['id']),
+            'reportReasons'      => Report::REASONS,
             'mailto'             => self::mailto($listing),
             'phone'              => $phone,
             'telLink'            => $phone !== null ? 'tel:' . $phone : null,
