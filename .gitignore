@@ -1,4 +1,47 @@
+# --- Secrets: never commit ---
 .env
-vendor/
+.env.*
+!.env.example
+
+# --- User-uploaded files (keep the folder, not the uploads) ---
 uploads/listings/*
+!uploads/listings/.gitkeep
+!uploads/listings/.htaccess
+
+# --- Composer dependencies (installed with `composer install`) ---
+# Only the top-level folder: assets/vendor/ (Bootstrap, icons, Chart.js, font) is served by the site.
+/vendor/
+
+# --- Logs, caches, temporary files ---
+*.log
+logs/
+cache/
+tmp/
+*.tmp
+*.bak
+*.swp
+
+# --- Database dumps (may contain real user data) ---
+*.dump
+sql/backup*.sql
+
+# --- OS and editor files ---
+.DS_Store
 Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# --- Node / Playwright ---
+node_modules/
+playwright-report/
+test-results/
+tests/e2e/.auth/
+
+# --- PHPUnit cache ---
+.phpunit.cache/
+
+# --- Runtime storage (rate limits, logs) ---
+storage/*
+!storage/.htaccess
+!storage/.gitkeep

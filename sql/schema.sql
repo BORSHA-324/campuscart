@@ -1,127 +1,332 @@
+-- =====================================================================
+-- CampusCart database schema
+-- Target: MySQL 8 / MariaDB 10.4+ (XAMPP), InnoDB, utf8mb4
+--
+-- WARNING: Running this file DROPS and recreates all CampusCart tables.
+--          All existing CampusCart data will be lost.
+--
+-- Import:  phpMyAdmin > Import > choose this file > Go
+--     or:  C:\xampp\mysql\bin\mysql.exe -u root < sql\schema.sql
+-- =====================================================================
 
-CREATE TABLE IF NOT EXISTS users (
-    id            INT AUTO_INCREMENT PRIMARY KEY,
+SET NAMES utf8mb4;
+
+CREATE DATABASE IF NOT EXISTS campuscart
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci;
+
+USE campuscart;
+
+-- Drop in reverse dependency order so a re-import always starts clean.
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS messages;
+DROP TABLE IF EXISTS conversations;
+DROP TABLE IF EXISTS course_listings;
+DROP TABLE IF EXISTS courses;
+DROP TABLE IF EXISTS reports;
+DROP TABLE IF EXISTS favorites;
+DROP TABLE IF EXISTS listing_images;
+DROP TABLE IF EXISTS listings;
+DROP TABLE IF EXISTS categories;
+DROP TABLE IF EXISTS users;
+SET FOREIGN_KEY_CHECKS = 1;
+
+
+-- ---------------------------------------------------------------------
+-- 1. users
+-- Registration always creates role 'user'; admins are promoted separately.
+-- ---------------------------------------------------------------------
+CREATE TABLE users (
+    id            INT          NOT NULL AUTO_INCREMENT,
     name          VARCHAR(100) NOT NULL,
-    email         VARCHAR(150) NOT NULL UNIQUE,
+    email         VARCHAR(150) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     role          ENUM('user','admin') NOT NULL DEFAULT 'user',
-    created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_users_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
-CREATE TABLE IF NOT EXISTS categories (
-    id   INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(80) NOT NULL UNIQUE
+-- ---------------------------------------------------------------------
+-- 2. categories
+-- ---------------------------------------------------------------------
+CREATE TABLE categories (
+    id   INT         NOT NULL AUTO_INCREMENT,
+    name VARCHAR(80) NOT NULL,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_categories_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO categories (name) VALUES
-('Books and Textbooks'),
-('Reference and Programming Books'),
-('Study Notes and Materials'),
-('Stationery and Supplies'),
-('Calculators'),
-('Electronics and Gadgets'),
-('Computer Accessories'),
-('Lab Equipment'),
-('Drawing and Art Supplies'),
-('Bags and Backpacks'),
-('Furniture and Dorm Essentials'),
-('Clothing and Accessories'),
-('Sports and Fitness'),
-('Musical Instruments'),
-('Mobile Accessories'),
-('Other Student Essentials');
 
-
-
-
-CREATE TABLE IF NOT EXISTS listings (
-    id             INT AUTO_INCREMENT PRIMARY KEY,
-    seller_id      INT NOT NULL,
-    category_id    INT NOT NULL,
-    title          VARCHAR(150) NOT NULL,
-    description    TEXT NOT NULL,
+-- ---------------------------------------------------------------------
+-- 3. listings
+-- status: 'available' = visible in search, 'sold' = closed by seller,
+--         'hidden'    = removed from the marketplace (by admin or by
+--                       the automatic three-report rule).
+-- ---------------------------------------------------------------------
+CREATE TABLE listings (
+    id             INT           NOT NULL AUTO_INCREMENT,
+    seller_id      INT           NOT NULL,
+    category_id    INT           NOT NULL,
+    title          VARCHAR(150)  NOT NULL,
+    description    TEXT          NOT NULL,
     price          DECIMAL(10,2) NOT NULL,
     item_condition ENUM('new','like_new','good','fair') NOT NULL,
-    status         ENUM('available','sold','hidden') NOT NULL DEFAULT 'available',
-    created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    -- Optional, normalised by the application (e.g. +8801712345678)
+    contact_phone  VARCHAR(20)   NULL DEFAULT NULL,
+    status        ENUM('available','sold','hidden') NOT NULL DEFAULT 'available',
+    created_at     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
+                                 ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+
+    -- Browse / homepage: newest available listings first
+    KEY idx_listings_status_created (status, created_at),
+    -- Category filter (also serves the category foreign key)
+    KEY idx_listings_category_status (category_id, status),
+    -- Price range filter on available listings
+    KEY idx_listings_status_price (status, price),
+    -- "My listings" page (also serves the seller foreign key)
+    KEY idx_listings_seller (seller_id),
+    -- Keyword search over title and description
+    FULLTEXT KEY ft_listings_title_description (title, description),
+
+    CONSTRAINT chk_listings_price CHECK (price >= 0),
 
     CONSTRAINT fk_listings_seller
-        FOREIGN KEY (seller_id) REFERENCES users(id)
-        ON DELETE CASCADE,
+        FOREIGN KEY (seller_id) REFERENCES users (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    -- A category that still has listings cannot be deleted.
     CONSTRAINT fk_listings_category
-        FOREIGN KEY (category_id) REFERENCES categories(id)
-        ON DELETE RESTRICT
+        FOREIGN KEY (category_id) REFERENCES categories (id)
+        ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
-
-
-CREATE TABLE IF NOT EXISTS listing_images (
-    id         INT AUTO_INCREMENT PRIMARY KEY,
-    listing_id INT NOT NULL,
+-- ---------------------------------------------------------------------
+-- 4. listing_images
+-- file_path is relative to the project root, e.g.
+-- uploads/listings/3f9c...e1.webp  (random name generated by the server)
+-- ---------------------------------------------------------------------
+CREATE TABLE listing_images (
+    id         INT          NOT NULL AUTO_INCREMENT,
+    listing_id INT          NOT NULL,
     file_path  VARCHAR(255) NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT fk_images_listing
-        FOREIGN KEY (listing_id) REFERENCES listings(id)
-        ON DELETE CASCADE
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_listing_images_path (file_path),
+    KEY idx_listing_images_listing (listing_id, id),
+
+    CONSTRAINT fk_listing_images_listing
+        FOREIGN KEY (listing_id) REFERENCES listings (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS favorites (
-    user_id    INT NOT NULL,
-    listing_id INT NOT NULL,
+
+-- ---------------------------------------------------------------------
+-- 5. favorites
+-- Composite primary key = a user can favorite a listing only once.
+-- ---------------------------------------------------------------------
+CREATE TABLE favorites (
+    user_id    INT       NOT NULL,
+    listing_id INT       NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (user_id, listing_id),
+    KEY idx_favorites_listing (listing_id),
+
     CONSTRAINT fk_favorites_user
-        FOREIGN KEY (user_id) REFERENCES users(id)
-        ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_favorites_listing
-        FOREIGN KEY (listing_id) REFERENCES listings(id)
-        ON DELETE CASCADE
+        FOREIGN KEY (listing_id) REFERENCES listings (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
-CREATE TABLE IF NOT EXISTS reports (
-    id          INT AUTO_INCREMENT PRIMARY KEY,
-    listing_id  INT NOT NULL,
-    reporter_id INT NOT NULL,
+-- ---------------------------------------------------------------------
+-- 6. reports
+-- Unique (listing_id, reporter_id) = a user can report a listing only once.
+-- A listing with 3+ pending reports from distinct users is auto-hidden
+-- by the application and appears in the admin review queue.
+-- ---------------------------------------------------------------------
+CREATE TABLE reports (
+    id          INT          NOT NULL AUTO_INCREMENT,
+    listing_id  INT          NOT NULL,
+    reporter_id INT          NOT NULL,
     reason      VARCHAR(255) NOT NULL,
     status      ENUM('pending','reviewed','dismissed') NOT NULL DEFAULT 'pending',
-    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT uq_report_once UNIQUE (listing_id, reporter_id),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_reports_listing_reporter (listing_id, reporter_id),
+    -- Admin queue: pending reports, oldest first
+    KEY idx_reports_status_created (status, created_at),
+    KEY idx_reports_reporter (reporter_id),
+
     CONSTRAINT fk_reports_listing
-        FOREIGN KEY (listing_id) REFERENCES listings(id)
-        ON DELETE CASCADE,
+        FOREIGN KEY (listing_id) REFERENCES listings (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_reports_reporter
-        FOREIGN KEY (reporter_id) REFERENCES users(id)
-        ON DELETE CASCADE
+        FOREIGN KEY (reporter_id) REFERENCES users (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
-
-
-CREATE TABLE IF NOT EXISTS courses (
-    id          INT AUTO_INCREMENT PRIMARY KEY,
+-- ---------------------------------------------------------------------
+-- 7. courses
+-- ---------------------------------------------------------------------
+CREATE TABLE courses (
+    id          INT          NOT NULL AUTO_INCREMENT,
     department  VARCHAR(100) NOT NULL,
     semester    VARCHAR(50)  NOT NULL,
     course_code VARCHAR(30)  NOT NULL,
-    course_name VARCHAR(150) NOT NULL
+    course_name VARCHAR(150) NOT NULL,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_courses_code (course_code),
+    KEY idx_courses_department_semester (department, semester)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
-CREATE TABLE IF NOT EXISTS course_listings (
+-- ---------------------------------------------------------------------
+-- 8. course_listings  (many-to-many: courses <-> listings)
+-- ---------------------------------------------------------------------
+CREATE TABLE course_listings (
     course_id  INT NOT NULL,
     listing_id INT NOT NULL,
 
     PRIMARY KEY (course_id, listing_id),
-    CONSTRAINT fk_cl_course
-        FOREIGN KEY (course_id) REFERENCES courses(id)
-        ON DELETE CASCADE,
-    CONSTRAINT fk_cl_listing
-        FOREIGN KEY (listing_id) REFERENCES listings(id)
-        ON DELETE CASCADE
+    KEY idx_course_listings_listing (listing_id),
+
+    CONSTRAINT fk_course_listings_course
+        FOREIGN KEY (course_id) REFERENCES courses (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_course_listings_listing
+        FOREIGN KEY (listing_id) REFERENCES listings (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- 9. conversations
+-- One private chat per buyer and listing (unique listing_id + buyer_id).
+-- seller_id is copied from the listing when the chat starts, so access
+-- checks are a simple "buyer_id = me OR seller_id = me".
+-- ---------------------------------------------------------------------
+CREATE TABLE conversations (
+    id              INT       NOT NULL AUTO_INCREMENT,
+    listing_id      INT       NOT NULL,
+    buyer_id        INT       NOT NULL,
+    seller_id       INT       NOT NULL,
+    created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_message_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_conversations_listing_buyer (listing_id, buyer_id),
+    -- Inbox: a user's chats, most recent first
+    KEY idx_conversations_buyer (buyer_id, last_message_at),
+    KEY idx_conversations_seller (seller_id, last_message_at),
+
+    CONSTRAINT fk_conversations_listing
+        FOREIGN KEY (listing_id) REFERENCES listings (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_conversations_buyer
+        FOREIGN KEY (buyer_id) REFERENCES users (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_conversations_seller
+        FOREIGN KEY (seller_id) REFERENCES users (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- 10. messages
+-- body is stored as plain text and always escaped when shown.
+-- read_at stays NULL until the other person opens the conversation.
+-- ---------------------------------------------------------------------
+CREATE TABLE messages (
+    id              INT       NOT NULL AUTO_INCREMENT,
+    conversation_id INT       NOT NULL,
+    sender_id       INT       NOT NULL,
+    body            TEXT      NOT NULL,
+    created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    read_at         TIMESTAMP NULL DEFAULT NULL,
+
+    PRIMARY KEY (id),
+    -- Loading a chat and polling for new messages (id > last seen id)
+    KEY idx_messages_conversation (conversation_id, id),
+    KEY idx_messages_sender (sender_id),
+
+    CONSTRAINT fk_messages_conversation
+        FOREIGN KEY (conversation_id) REFERENCES conversations (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_messages_sender
+        FOREIGN KEY (sender_id) REFERENCES users (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- =====================================================================
+-- Seed data
+-- Only reference data is seeded. No users, listings or images are
+-- created here; real listings come from real users of the application.
+-- =====================================================================
+
+INSERT INTO categories (name) VALUES
+    ('Books and Textbooks'),
+    ('Reference and Programming Books'),
+    ('Study Notes and Materials'),
+    ('Stationery and Supplies'),
+    ('Calculators'),
+    ('Electronics and Gadgets'),
+    ('Computer Accessories'),
+    ('Lab Equipment'),
+    ('Drawing and Art Supplies'),
+    ('Bags and Backpacks'),
+    ('Furniture and Dorm Essentials'),
+    ('Clothing and Accessories'),
+    ('Sports and Fitness'),
+    ('Musical Instruments'),
+    ('Mobile Accessories'),
+    ('Other Student Essentials');
+
+-- Sample course catalogue. Codes and names are generic examples; an admin
+-- can replace them with the real catalogue of a specific university.
+-- Semester format is always 'Semester N' so search can match it reliably.
+INSERT INTO courses (department, semester, course_code, course_name) VALUES
+    ('CSE', 'Semester 1', 'CSE101', 'Structured Programming Language'),
+    ('CSE', 'Semester 1', 'CSE102', 'Structured Programming Language Lab'),
+    ('CSE', 'Semester 1', 'MAT101', 'Differential and Integral Calculus'),
+    ('CSE', 'Semester 1', 'PHY101', 'Physics I'),
+    ('CSE', 'Semester 1', 'ENG101', 'English Language Skills'),
+    ('CSE', 'Semester 2', 'CSE103', 'Discrete Mathematics'),
+    ('CSE', 'Semester 2', 'CSE105', 'Object Oriented Programming'),
+    ('CSE', 'Semester 2', 'EEE101', 'Basic Electrical Engineering'),
+    ('CSE', 'Semester 2', 'MAT103', 'Linear Algebra'),
+    ('CSE', 'Semester 3', 'CSE201', 'Data Structures'),
+    ('CSE', 'Semester 3', 'CSE203', 'Digital Logic Design'),
+    ('CSE', 'Semester 3', 'STA201', 'Probability and Statistics'),
+    ('CSE', 'Semester 4', 'CSE205', 'Algorithms'),
+    ('CSE', 'Semester 4', 'CSE207', 'Database Management Systems'),
+    ('CSE', 'Semester 4', 'CSE209', 'Computer Architecture'),
+    ('CSE', 'Semester 5', 'CSE301', 'Operating Systems'),
+    ('CSE', 'Semester 5', 'CSE303', 'Software Engineering'),
+    ('CSE', 'Semester 5', 'CSE305', 'Web Programming'),
+    ('CSE', 'Semester 6', 'CSE307', 'Computer Networks'),
+    ('CSE', 'Semester 6', 'CSE309', 'Theory of Computation'),
+    ('CSE', 'Semester 7', 'CSE401', 'Artificial Intelligence'),
+    ('CSE', 'Semester 7', 'CSE403', 'Compiler Design'),
+    ('CSE', 'Semester 8', 'CSE405', 'Machine Learning'),
+    ('EEE', 'Semester 1', 'EEE103', 'Electrical Circuits I'),
+    ('EEE', 'Semester 3', 'EEE201', 'Electronic Devices and Circuits'),
+    ('EEE', 'Semester 4', 'EEE203', 'Signals and Systems'),
+    ('BBA', 'Semester 1', 'BUS101', 'Principles of Management'),
+    ('BBA', 'Semester 1', 'ACC101', 'Principles of Accounting'),
+    ('BBA', 'Semester 2', 'ECO101', 'Principles of Microeconomics'),
+    ('BBA', 'Semester 3', 'MKT201', 'Principles of Marketing');

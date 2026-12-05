@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="No photo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F3F3F4"/>
+      <stop offset="1" stop-color="#E3E4E6"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <g fill="none" stroke="#B9BBBF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="140" y="95" width="120" height="96" rx="14"/>
+    <circle cx="176" cy="128" r="11"/>
+    <path d="M148 182l34-32 22 20 16-14 32 26"/>
+  </g>
+  <text x="200" y="228" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="18" font-weight="600" fill="#686B73">No photo yet</text>
+</svg>

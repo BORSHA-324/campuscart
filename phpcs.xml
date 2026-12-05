@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!--
+    PHP CodeSniffer rules: PSR-12, the common PHP coding standard.
+      vendor\bin\phpcs     check
+      vendor\bin\phpcbf    fix what can be fixed automatically
+-->
+<ruleset name="CampusCart">
+    <description>PSR-12 for CampusCart</description>
+
+    <file>.</file>
+
+    <exclude-pattern>vendor/*</exclude-pattern>
+    <exclude-pattern>node_modules/*</exclude-pattern>
+    <exclude-pattern>uploads/*</exclude-pattern>
+    <exclude-pattern>storage/*</exclude-pattern>
+    <exclude-pattern>playwright-report/*</exclude-pattern>
+    <exclude-pattern>test-results/*</exclude-pattern>
+
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+
+    <rule ref="PSR12">
+        <!-- Page templates mix PHP and HTML, so long HTML lines are allowed there. -->
+        <exclude name="Generic.Files.LineLength"/>
+    </rule>
+
+    <!-- Plain classes without namespaces, as is common in beginner-friendly PHP projects. -->
+    <rule ref="PSR1.Classes.ClassDeclaration.MissingNamespace">
+        <severity>0</severity>
+    </rule>
+    <!-- Pages and endpoints run code and declare functions in the same file by design. -->
+    <rule ref="PSR1.Files.SideEffects.FoundWithSymbols">
+        <severity>0</severity>
+    </rule>
+</ruleset>

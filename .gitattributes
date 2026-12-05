@@ -1,0 +1,9 @@
+# Normalise line endings so Windows and Linux checkouts produce clean diffs.
+* text=auto
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.pdf binary

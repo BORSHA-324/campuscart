@@ -1,0 +1,50 @@
+# Run CampusCart with Docker (an alternative to XAMPP):
+#   docker compose up -d --build      start   -> http://localhost:8080
+#   docker compose down               stop (data is kept)
+#   docker compose down -v            stop and DELETE the database and uploads
+#
+# Required in the project's .env file:  DOCKER_DB_PASSWORD=<any password you choose>
+# Optional:                              GEMINI_API_KEY=<your key>
+
+services:
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: campuscart
+      MARIADB_USER: campuscart
+      MARIADB_PASSWORD: ${DOCKER_DB_PASSWORD:?Set DOCKER_DB_PASSWORD in .env}
+      MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - db_data:/var/lib/mysql # persistent database storage
+      # Runs once, when the database volume is first created
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - '8080:80'
+    environment:
+      APP_URL: http://localhost:8080
+      APP_DEBUG: 'false'
+      DB_HOST: db
+      DB_PORT: '3306'
+      DB_NAME: campuscart
+      DB_USER: campuscart
+      DB_PASS: ${DOCKER_DB_PASSWORD:?Set DOCKER_DB_PASSWORD in .env}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    volumes:
+      - uploads:/var/www/html/uploads/listings # persistent listing photos
+
+volumes:
+  db_data:
+  uploads:
