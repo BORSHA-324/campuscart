@@ -145,7 +145,3 @@ campuscart/
 - New chats can start only on available listings. After a sale the existing chat stays readable;
   while a listing is hidden for review, replies are paused.
 
-## AI assistance
-
-This project was developed with help from an AI coding assistant (Claude Code). Every AI-assisted
-part is recorded in [AI_LOG.md](AI_LOG.md).
