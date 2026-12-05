@@ -19,7 +19,6 @@ class Database
         try {
             $this->pdo = new PDO($dsn, $config['username'], $config['password'], $options);
         } catch (PDOException $e) {
-            
             error_log('Database connection failed: ' . $e->getMessage());
             throw new Exception('Sorry, we could not connect to the database right now.');
         }
