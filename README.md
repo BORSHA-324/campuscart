@@ -157,4 +157,3 @@ campuscart/
 - Seller email and phone number are shown only to logged-in users, only on available listings.
 - New chats can start only on available listings. After a sale the existing chat stays readable;
   while a listing is hidden for review, replies are paused.
-
