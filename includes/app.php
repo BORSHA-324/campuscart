@@ -16,6 +16,11 @@ header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+// HTTPS only: browsers then refuse plain http:// for this site for one year.
+// Never sent on http://localhost. (No includeSubDomains: other subdomains are not affected.)
+if (Https::isCurrentRequest()) {
+    header('Strict-Transport-Security: max-age=31536000');
+}
 // Content Security Policy: scripts, styles and fonts only from this site
 // (Bootstrap, icons, Chart.js and the Inter font are served from assets/vendor).
 // No inline <script> is used anywhere, so injected scripts would not run.

@@ -23,8 +23,7 @@ class Auth
             return;
         }
 
-        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        $https = Https::isCurrentRequest(); // proxy headers only from TRUSTED_PROXIES
 
         ini_set('session.use_strict_mode', '1');  // reject session ids we did not create
         ini_set('session.use_only_cookies', '1'); // never accept ids from the URL

@@ -6,6 +6,14 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # Production: send every http:// request to https:// (never on localhost/XAMPP).
+    # %{HTTPS} is set by the web server itself (LiteSpeed/Apache end the TLS connection
+    # on shared hosting), so no client-supplied header such as X-Forwarded-Proto is used.
+    # Behind a CDN/proxy (e.g. Cloudflare) use "Full (strict)" so the server sees HTTPS.
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
     # Block hidden files and folders (.env, .git, .htaccess, ...)
     RewriteRule (^|/)\. - [F,L]
 
