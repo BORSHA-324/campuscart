@@ -96,28 +96,37 @@ The E2E tests create accounts ending in `@e2e.test` and delete them (and their p
 Test cases and results: [tests/test-cases.md](tests/test-cases.md). Teacher requirements:
 [docs/teacher-requirements.md](docs/teacher-requirements.md).
 
-## Project structure
+## Project structure (MVC)
+
+CampusCart follows the Model–View–Controller pattern in plain PHP. Every URL file only hands the
+request to a controller; see [docs/architecture.md](docs/architecture.md) for the diagram, the job
+of each folder and the request flow.
 
 ```
 campuscart/
-├── index.php, browse.php, categories.php, ai-search.php, listing.php   public pages
-├── signup.php, login.php, logout.php, profile.php                       account pages
-├── sell.php, edit-listing.php, my-listings.php, listing-action.php      seller pages
-├── favorites.php, messages.php                                          saved items, private chats
-├── admin/            dashboard, users, listings, categories, reports, exports
-├── api/              JSON endpoints: search, favorite, report, courses, messages, 4 AI endpoints
-├── core/             framework parts: Database, Env, Auth, Csrf, Flash, RateLimiter, View, Controller
-├── models/           data and business rules: User, Listing, ..., validators, AIService, and the
-│                     services AuthService, ListingService, ProfileService, Moderation,
+├── index.php, browse.php, categories.php, ai-search.php, listing.php   public pages  ┐
+├── signup.php, login.php, logout.php, profile.php                       account pages │ entry files:
+├── sell.php, edit-listing.php, my-listings.php, listing-action.php      seller pages  │ 3 lines each,
+├── favorites.php, messages.php                                          saved, chats  │ call one
+├── admin/            dashboard, users, listings, categories, reports, exports         │ controller
+├── api/              JSON endpoints: search, favorite, report, courses, messages, AI  ┘ action
+├── controllers/      request handlers: Auth, Profile, Home, Category, Listing, Favorite, Search,
+│                     Report, Message, AI, and Admin{Dashboard,User,Listing,Category,Report,Export}
+├── models/           data and business rules: User, Listing, Category, Course, Favorite, Report,
+│                     Conversation, validators, SearchFilters, ImageUploader, AIService, Exporter,
+│                     services AuthService, ProfileService, ListingService, Moderation,
 │                     DashboardStats, AIAssistant
-├── views/layouts/    header, navbar, footer, admin-header, admin-footer
-├── includes/         bootstrap, partials, helper functions
+├── views/            HTML templates: layouts/ (main, admin, navbar), one folder per feature,
+│                     partials/ (card, form, results, pagination, chat list), errors/
+├── core/             framework parts: Database, Env, Auth, Csrf, Flash, RateLimiter, View,
+│                     Controller (base class), Layout (data for the layouts)
+├── includes/         bootstrap (autoloader, .env, timezone, errors), app.php, api.php, helpers
 ├── assets/           css/app.css, js/*.js, images/, vendor/ (Bootstrap, icons, Chart.js, font)
 ├── config/           database settings (read from .env)
 ├── sql/              schema.sql (10 tables + seed data), migrations/ for existing databases
-├── scripts/          make-admin.php, copy-vendor-assets.js
+├── scripts/          make-admin.php, page-snapshots.php, copy-vendor-assets.js
 ├── tests/            Unit/, Integration/ (PHPUnit), e2e/ (Playwright), fixtures/, test-cases.md
-├── docs/             database.md (ER diagram), teacher-requirements.md
+├── docs/             architecture.md (MVC), database.md (ER diagram), teacher-requirements.md
 ├── uploads/listings/ uploaded photos (PHP disabled, images only)
 ├── Dockerfile, docker-compose.yml, .github/workflows/ci.yml
 └── AI_LOG.md         record of AI-assisted development
@@ -136,7 +145,7 @@ campuscart/
 - Messages: only the conversation's buyer and seller can read or write (checked in SQL; anyone
   else gets 404); sellers cannot message themselves; text is validated (1–2000 characters,
   invisible control characters removed) and always shown as plain text.
-- `.env`, `config/`, `core/`, `models/`, `views/`, `tests/`, `sql/` and other internal files return
+- `.env`, `config/`, `core/`, `models/`, `views/`, `controllers/`, `tests/`, `sql/` and other internal files return
   403 over HTTP.
 - Admin pages and APIs check the role on the server for every request.
 
