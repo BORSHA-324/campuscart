@@ -64,6 +64,11 @@ works offline and the Content Security Policy only allows this site's own script
    ```
 7. Optional: add a Gemini key from <https://aistudio.google.com/apikey> to `GEMINI_API_KEY` in
    `.env`. Without it, AI buttons are hidden and fallbacks are used.
+8. Optional: **Continue with Google.** Run the migration
+   `cmd /c "C:\xampp\mysql\bin\mysql.exe -u root campuscart < sql\migrations\002-google-sign-in.sql"`
+   (existing databases only), create an OAuth Web Client ID in Google Cloud Console and put it in
+   `GOOGLE_CLIENT_ID` in `.env`. Step-by-step guide: [docs/google-sign-in.md](docs/google-sign-in.md).
+   Without a Client ID the Google button is hidden.
 
 ## Run it with Docker (optional)
 
@@ -135,13 +140,16 @@ campuscart/
 ## Security
 
 - Passwords: `password_hash()` / `password_verify()`; same error and timing for unknown emails.
+- Google sign-in: every ID token is verified on the server (signature, issuer, audience = our Client ID,
+  expiry, verified email) with a one-time nonce against replays; an existing account is connected only
+  after its password is entered; administrators cannot use Google. See [docs/google-sign-in.md](docs/google-sign-in.md).
 - Sessions: HttpOnly + SameSite cookies, strict mode, new id on login and password change, 2 h idle timeout.
 - CSRF token on every form and every POST API call; logout is POST-only.
 - SQL: PDO prepared statements only; strict SQL mode; ownership checked inside every SQL `WHERE`.
 - Output escaped with `htmlspecialchars()`; Content Security Policy without inline scripts; no framing.
 - Uploads: real type checked from file content, image extensions only, random names, code
   detection, PHP disabled in `uploads/`, all-or-nothing saving.
-- Rate limits: login, registration, reports, AI usage, new chats and sent messages.
+- Rate limits: login, registration, Google sign-in, reports, AI usage, new chats and sent messages.
 - Messages: only the conversation's buyer and seller can read or write (checked in SQL; anyone
   else gets 404); sellers cannot message themselves; text is validated (1–2000 characters,
   invisible control characters removed) and always shown as plain text.

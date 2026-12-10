@@ -29,6 +29,8 @@ erDiagram
         VARCHAR name
         VARCHAR email UK
         VARCHAR password_hash
+        VARCHAR google_id UK
+        VARCHAR profile_picture
         ENUM role
         TIMESTAMP created_at
     }
@@ -104,14 +106,16 @@ erDiagram
 
 ### 1. users
 
-| Column        | Type                 | Constraints                            |
-| ------------- | -------------------- | -------------------------------------- |
-| id            | INT                  | PK, AUTO_INCREMENT                     |
-| name          | VARCHAR(100)         | NOT NULL                               |
-| email         | VARCHAR(150)         | NOT NULL, UNIQUE                       |
-| password_hash | VARCHAR(255)         | NOT NULL (output of `password_hash()`) |
-| role          | ENUM('user','admin') | NOT NULL, DEFAULT 'user'               |
-| created_at    | TIMESTAMP            | NOT NULL, DEFAULT CURRENT_TIMESTAMP    |
+| Column          | Type                 | Constraints                                                                                 |
+| --------------- | -------------------- | ------------------------------------------------------------------------------------------- |
+| id              | INT                  | PK, AUTO_INCREMENT                                                                          |
+| name            | VARCHAR(100)         | NOT NULL                                                                                    |
+| email           | VARCHAR(150)         | NOT NULL, UNIQUE                                                                            |
+| password_hash   | VARCHAR(255)         | NULL (output of `password_hash()`; NULL = account created with Google, no password set yet) |
+| google_id       | VARCHAR(255) ASCII   | NULL, UNIQUE (Google's account id, the `sub` of the ID token)                               |
+| profile_picture | VARCHAR(500)         | NULL (Google profile photo URL, https on `*.googleusercontent.com` only)                    |
+| role            | ENUM('user','admin') | NOT NULL, DEFAULT 'user'                                                                    |
+| created_at      | TIMESTAMP            | NOT NULL, DEFAULT CURRENT_TIMESTAMP                                                         |
 
 ### 2. categories
 

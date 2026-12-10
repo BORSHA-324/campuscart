@@ -1608,6 +1608,42 @@ img {
 .auth-side .bi {
   color: var(--cc-accent);
 }
+
+/* "Continue with Google": Google draws the official button (logo, text, colours)
+   inside .google-auth-button; this only reserves its height and centres it. */
+.google-auth-button {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+.google-auth.is-busy .google-auth-button {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.google-auth-narrow {
+  max-width: 400px;
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 1.25rem;
+  color: var(--cc-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--cc-border);
+}
+.avatar-photo {
+  object-fit: cover;
+  background: var(--cc-border);
+}
 .password-toggle {
   border-color: var(--cc-border-strong);
 }

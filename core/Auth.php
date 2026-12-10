@@ -76,7 +76,7 @@ class Auth
         self::$loaded = true;
     }
 
-    /** The logged-in user (id, name, email, role, created_at) or null. */
+    /** The logged-in user (id, name, email, role, created_at, profile_picture, google_linked, has_password) or null. */
     public static function user(): ?array
     {
         if (!self::$loaded) {

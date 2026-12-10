@@ -1,6 +1,6 @@
 <?php
 
-/* Login form. Variables: $errors, $email, $next */
+/* Login form. Variables: $errors, $email, $next, $google (null = no Google button), $pendingGoogleEmail */
 
 ?>
 <main id="main" class="container auth-wrap">
@@ -10,6 +10,21 @@
 
         <?php if (isset($errors['form'])) : ?>
             <div class="alert alert-danger" role="alert" data-testid="login-error"><?= e($errors['form']) ?></div>
+        <?php endif; ?>
+
+        <?php if ($pendingGoogleEmail !== null) : ?>
+            <div class="alert alert-info" role="status" data-testid="google-link-pending">
+                <p class="mb-2"><i class="bi bi-link-45deg" aria-hidden="true"></i>
+                    <strong><?= e($pendingGoogleEmail) ?></strong> already has a CampusCart account.
+                    Log in with your password below to connect your Google account to it.</p>
+                <form method="post" action="<?= e(url('login.php')) ?>" class="m-0">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="google_cancel" value="1">
+                    <button type="submit" class="btn btn-link btn-sm p-0">Don't connect Google</button>
+                </form>
+            </div>
+        <?php elseif ($google !== null) : ?>
+            <?php View::render('partials/google-button', ['google' => $google]); ?>
         <?php endif; ?>
 
         <form method="post" action="<?= e(url('login.php')) ?>" novalidate data-testid="login-form">

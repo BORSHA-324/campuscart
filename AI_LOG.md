@@ -773,3 +773,92 @@ README, AI_LOG and test documents, verify every page and API, and compare with t
 | Database, CSS, JS, dependencies, Docker, CI | No changes since commit `4caa936` (`.htaccess`: one comment); 10 tables                                   |
 | Security headers                            | CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, HttpOnly SameSite cookie unchanged    |
 | Test data                                   | 0 test users left                                                                                         |
+
+## Entry 17 — "Continue with Google" sign-in
+
+**Date:** 2026-12-09
+
+**Prompt used (summary):** "Add a fully working Continue with Google option to the login and
+registration pages, using Google Identity Services and a maintained PHP library to verify ID tokens on
+the server (signature, issuer, audience, expiry, verified email). Request only openid, email and
+profile. Log in connected accounts, create new ones, never connect an existing password account just
+because the email matches, never give admin rights, allow connecting and disconnecting in the account
+settings. Add nullable unique google_id and profile_picture with a migration that keeps all data. Use
+the MVC structure, CSRF and nonce protection, session regeneration, environment variables, existing
+rate-limit conventions. Add PHPUnit and Playwright tests with Google mocked, documentation for the
+Google Cloud setup, and run all tests. Do not commit or push."
+
+**Decisions made by me:**
+
+- **Flow:** Google Identity Services button in popup mode. The browser receives the ID token and posts
+  it to our own `api/google-login.php` with the normal `X-CSRF-Token` header (same origin, so the
+  SameSite session cookie is sent). This needs no redirect URI and no client secret. The redirect mode
+  was not used: Google would POST cross-site, and our `SameSite=Lax` session cookie would not be sent.
+- **Library:** `firebase/php-jwt` 7.3 (maintained by Google, used inside Google's own PHP client), not
+  the large `google/apiclient`. Version 6.x was refused by Composer because of a security advisory.
+  Composer was not installed on the PC; with the user's permission I downloaded `composer.phar` into a
+  temporary folder, checked its published SHA-256 checksum, and only added this one package
+  (`composer audit`: no advisories). Google's public keys are downloaded with cURL and cached in
+  `storage/google/certs.json` for as long as Google's `Cache-Control` allows.
+- **Replay protection:** a random one-time nonce per page view, kept in the session (15 minutes, at most
+  5), signed into the token by Google and accepted once by the server.
+- **Existing emails:** the Google account is remembered in the session for 10 minutes and connected
+  only after a correct password login to the account with the same email.
+- **Administrators** cannot log in with or connect Google at all (stricter than "Google cannot grant
+  admin"): a stolen Google account can then never open the admin panel.
+- **Database:** `google_id VARCHAR(255) ASCII binary NULL UNIQUE`, `profile_picture VARCHAR(500) NULL`,
+  and `password_hash` became NULL-able for accounts created with Google. Such accounts can set a
+  password on the profile page; disconnecting Google needs a password, so nobody is locked out.
+- **Switched off by default:** without `GOOGLE_CLIENT_ID` the button, script and extra Content
+  Security Policy entries are not added; all 51 page snapshots have the same content as before.
+
+**Files:**
+
+| Area        | Files                                                                                                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Models      | new `GoogleTokenVerifier`, `GoogleCertificates`, `GoogleAuthService`, `GoogleAuthException`; `User` (Google lookups, create, link, unlink, first password), `ProfileService` |
+| Controllers | `AuthController::googleLogin()`, login/sign-up pass the button data; `ProfileController::linkGoogle()`, set-password and disconnect forms                                    |
+| Routes      | new `api/google-login.php`, `api/google-link.php` (3-line entry files like the others)                                                                                       |
+| Views/JS    | new `views/partials/google-button.php`, `assets/js/google-auth.js`; `auth/login`, `auth/signup`, `account/profile`; CSS for the divider                                      |
+| Security    | `includes/app.php` (CSP only when configured), `.gitignore` (client secrets, private keys), `.env.example` (`GOOGLE_CLIENT_ID=`)                                             |
+| Database    | `sql/migrations/002-google-sign-in.sql`, `sql/schema.sql`                                                                                                                    |
+| Tests       | `tests/Support/FakeGoogle.php`, `GoogleTokenVerifierTest`, `GoogleCertificatesTest`, `GoogleAuthTest`, `tests/e2e/google.spec.js`, `fixtures.php` (fake key, cleanup)        |
+| Docs        | `docs/google-sign-in.md` (setup guide), README, `docs/database.md`, `docs/architecture.md`, `tests/test-cases.md` (TC-135 to TC-157), `docs/teacher-requirements.md`         |
+
+**Problems found and fixed:**
+
+1. PHP on Windows has no `openssl.cnf`, so creating the test RSA key failed; the tests now pass a
+   minimal temporary config file. No private key is stored in the repository.
+2. A PHP session cannot start in PHPUnit after output, so the two tests that use the real session
+   (`Auth::login()`) run in a separate PHP process.
+3. My first version always added Google's photo host to the Content Security Policy, which changed the
+   header of every page even with Google switched off; now the policy changes only when configured.
+4. The profile page's "Change password" button got a new loading text by mistake; restored.
+
+**Limits (honest):** the feature has not been tried with a real Google account, because that needs the
+Google Cloud setup (TC-157). When a student closes Google's popup, Google does not tell the page, so no
+"cancelled" message can be shown in that case.
+
+**My modifications:** _(fill in what you change)_
+
+### Follow-up (2026-12-10): button always in English
+
+**Prompt used (summary):** "Make Google's official button always say 'Continue with Google' in English,
+whatever the browser or Google account language; find out first why `locale: 'en'` did not work."
+
+**What I found:** the button iframe already received `hl=en` from `locale: 'en'`, but in a browser
+signed in to Google the text was still Bangla. Google's documentation sets the language in two places:
+`?hl=` on the `gsi/client` script address **and** `locale` in `renderButton()`. After adding
+`?hl=en` to the script address, the same browser showed English. Checked with Google's real button in
+fresh Chromium browsers set to `bn-BD` and `en-US`, on the login and sign-up pages: always "Continue
+with Google". The sign-up page now also uses "Continue with Google" (was "Sign up with Google").
+
+**Files:** `assets/js/google-auth.js`, `controllers/AuthController.php` (sign-up button text),
+`tests/e2e/google.spec.js` (route pattern with the query string, sign-up text),
+`docs/google-sign-in.md` (Button language), `tests/test-cases.md` (TC-135).
+
+**Limit:** Google's personalized "Continue as …" button (shown to students who already used Google
+sign-in here) is drawn by Google and could not be tested without a real account.
+
+**My modifications:** _(fill in what you change)_
+

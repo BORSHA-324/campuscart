@@ -9,7 +9,12 @@ declare(strict_types=1);
  */
 class User
 {
-    private const PUBLIC_COLUMNS = 'id, name, email, role, created_at';
+    /**
+     * google_linked / has_password are true or false (1/0) only: the Google id
+     * itself and the password hash never leave this class.
+     */
+    private const PUBLIC_COLUMNS = 'id, name, email, role, created_at, profile_picture, '
+        . '(google_id IS NOT NULL) AS google_linked, (password_hash IS NOT NULL) AS has_password';
 
     /**
      * bcrypt cost, fixed on purpose: PHP 8.2 uses 10 by default but PHP 8.4+ uses 12.
@@ -70,9 +75,10 @@ class User
         $stmt->execute(['email' => UserValidator::normaliseEmail($email)]);
         $row = $stmt->fetch();
 
-        if ($row === false) {
-            // Verify against a dummy hash anyway so a wrong email takes as long
-            // as a wrong password (prevents discovering emails by timing).
+        if ($row === false || $row['password_hash'] === null) {
+            // Verify against a dummy hash anyway so a wrong email (or an account
+            // created with Google, which has no password) takes as long as a
+            // wrong password (prevents discovering emails by timing).
             password_verify($password, self::DUMMY_HASH);
             return null;
         }
@@ -94,6 +100,127 @@ class User
         $stmt = $this->pdo->prepare('SELECT ' . self::PUBLIC_COLUMNS . ' FROM users WHERE id = :id');
         $stmt->execute(['id' => $id]);
         return $stmt->fetch() ?: null;
+    }
+
+    /** The user connected to this Google account id, or null. */
+    public function findByGoogleId(string $googleId): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT ' . self::PUBLIC_COLUMNS . ' FROM users WHERE google_id = :gid');
+        $stmt->execute(['gid' => $googleId]);
+        return $stmt->fetch() ?: null;
+    }
+
+    /** The user with this email (and whether Google is connected), or null. */
+    public function findByEmail(string $email): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT ' . self::PUBLIC_COLUMNS . ' FROM users WHERE email = :email');
+        $stmt->execute(['email' => UserValidator::normaliseEmail($email)]);
+        return $stmt->fetch() ?: null;
+    }
+
+    /**
+     * Creates an account for a verified Google identity and returns its id.
+     * There is no password (the student can set one later on the profile page),
+     * and like register() the role is always 'user'.
+     */
+    public function registerWithGoogle(string $name, string $email, string $googleId, ?string $picture): int
+    {
+        $email = UserValidator::normaliseEmail($email);
+        $name = self::nameForGoogleAccount($name, $email);
+
+        try {
+            $stmt = $this->pdo->prepare(
+                'INSERT INTO users (name, email, password_hash, google_id, profile_picture)
+                 VALUES (:name, :email, NULL, :gid, :picture)'
+            );
+            $stmt->execute(['name' => $name, 'email' => $email, 'gid' => $googleId, 'picture' => $picture]);
+        } catch (PDOException $e) {
+            // Same email or Google account created at the same moment: the UNIQUE keys decide.
+            if (($e->errorInfo[1] ?? 0) === 1062) {
+                throw new ValidationException(['email' => 'An account with this email already exists.']);
+            }
+            throw $e;
+        }
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    /**
+     * Connects a Google account to an existing user. Refuses administrators
+     * and a Google account that already belongs to someone else.
+     */
+    public function linkGoogle(int $id, string $googleId, ?string $picture): void
+    {
+        $user = $this->findById($id);
+        if ($user === null) {
+            throw new ValidationException(['google' => 'User not found.']);
+        }
+        if ($user['role'] === 'admin') {
+            throw new ValidationException(['google' => 'Google sign-in is not available for administrator accounts.']);
+        }
+        $owner = $this->findByGoogleId($googleId);
+        if ($owner !== null && (int) $owner['id'] !== $id) {
+            throw new ValidationException(['google' => 'This Google account is already connected to another CampusCart account.']);
+        }
+
+        try {
+            $this->pdo->prepare('UPDATE users SET google_id = :gid, profile_picture = :picture WHERE id = :id')
+                ->execute(['gid' => $googleId, 'picture' => $picture, 'id' => $id]);
+        } catch (PDOException $e) {
+            if (($e->errorInfo[1] ?? 0) === 1062) {
+                throw new ValidationException(['google' => 'This Google account is already connected to another CampusCart account.']);
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Disconnects Google. Only allowed when the account has a password,
+     * otherwise the student could no longer log in at all.
+     */
+    public function unlinkGoogle(int $id): void
+    {
+        $user = $this->findById($id);
+        if ($user === null || !$user['google_linked']) {
+            throw new ValidationException(['google' => 'Google is not connected to this account.']);
+        }
+        if (!$user['has_password']) {
+            throw new ValidationException(['google' => 'Set a password first, so you can still log in without Google.']);
+        }
+        $this->pdo->prepare('UPDATE users SET google_id = NULL, profile_picture = NULL WHERE id = :id')
+            ->execute(['id' => $id]);
+    }
+
+    /**
+     * Sets the first password of an account created with Google.
+     * (Accounts that already have a password use changePassword().)
+     */
+    public function setFirstPassword(int $id, string $password): void
+    {
+        $stmt = $this->pdo->prepare('SELECT password_hash FROM users WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        $hash = $stmt->fetchColumn();
+        if ($hash !== null) {
+            // false: no such user; a string: a password exists and must be confirmed first.
+            throw new ValidationException(['new_password' => 'This account already has a password. Use "Change password".']);
+        }
+        if ($errors = UserValidator::password($password, 'new_password')) {
+            throw new ValidationException($errors);
+        }
+        $this->pdo->prepare('UPDATE users SET password_hash = :hash WHERE id = :id AND password_hash IS NULL')
+            ->execute(['hash' => self::hashPassword($password), 'id' => $id]);
+    }
+
+    /** A valid display name: Google's name if it fits our rules, otherwise built from the email. */
+    public static function nameForGoogleAccount(string $name, string $email): string
+    {
+        $name = mb_substr(UserValidator::normaliseName($name), 0, UserValidator::NAME_MAX);
+        if (!UserValidator::name($name)) {
+            return $name;
+        }
+        $fromEmail = UserValidator::normaliseName(str_replace(['.', '_', '-', '+'], ' ', strstr($email, '@', true) ?: ''));
+        $fromEmail = mb_substr($fromEmail, 0, UserValidator::NAME_MAX);
+        return UserValidator::name($fromEmail) ? 'CampusCart student' : $fromEmail;
     }
 
     public function emailExists(string $email): bool
@@ -119,7 +246,7 @@ class User
         $stmt->execute(['id' => $id]);
         $hash = $stmt->fetchColumn();
 
-        if ($hash === false || !password_verify($currentPassword, $hash)) {
+        if (!is_string($hash) || !password_verify($currentPassword, $hash)) {
             throw new ValidationException(['current_password' => 'Your current password is incorrect.']);
         }
         if ($errors = UserValidator::password($newPassword, 'new_password')) {

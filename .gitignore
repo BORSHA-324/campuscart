@@ -2,6 +2,12 @@
 .env
 .env.*
 !.env.example
+# Google Cloud downloads (OAuth client secret, service-account keys) and private keys
+client_secret*.json
+credentials*.json
+*service-account*.json
+*.pem
+*.p12
 
 # --- User-uploaded files (keep the folder, not the uploads) ---
 uploads/listings/*
