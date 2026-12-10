@@ -1,6 +1,6 @@
 <?php
 
-/* Sign-up form. Variables: $errors (field => message), $values (name, email) */
+/* Sign-up form. Variables: $errors (field => message), $values (name, email), $google (null = no Google button) */
 
 ?>
 <main id="main" class="container auth-wrap">
@@ -23,6 +23,10 @@
 
                 <?php if (isset($errors['form'])) : ?>
                     <div class="alert alert-danger" role="alert"><?= e($errors['form']) ?></div>
+                <?php endif; ?>
+
+                <?php if ($google !== null) : ?>
+                    <?php View::render('partials/google-button', ['google' => $google]); ?>
                 <?php endif; ?>
 
                 <form method="post" action="<?= e(url('signup.php')) ?>" novalidate data-testid="signup-form">

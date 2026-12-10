@@ -56,6 +56,16 @@ error_reporting(E_ALL);
 ini_set('display_errors', $debug ? '1' : '0');
 ini_set('log_errors', '1');
 
+// Production: keep PHP errors in storage/logs/ (blocked from the web by .htaccess).
+// Not for the command line or PHPUnit, and not when APP_DEBUG=true (local XAMPP).
+if (!$debug && PHP_SAPI !== 'cli') {
+    $logDir = APP_ROOT . '/storage/logs';
+    if (is_dir($logDir) || @mkdir($logDir, 0775, true)) {
+        ini_set('error_log', $logDir . '/php-errors.log');
+    }
+    unset($logDir);
+}
+
 if (!defined('PHPUNIT_RUNNING')) {
     set_exception_handler(function (Throwable $e) use ($debug): void {
         error_log('Uncaught ' . get_class($e) . ': ' . $e->getMessage()

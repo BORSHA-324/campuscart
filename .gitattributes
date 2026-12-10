@@ -1,5 +1,7 @@
 # Normalise line endings so Windows and Linux checkouts produce clean diffs.
-* text=auto
+# eol=lf: every checkout (also Windows with core.autocrlf=true) gets LF line endings,
+# so tests that compare page output and PHPCS behave the same everywhere.
+* text=auto eol=lf
 
 *.png binary
 *.jpg binary
