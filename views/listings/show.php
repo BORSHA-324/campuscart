@@ -1,6 +1,6 @@
 <?php
 
-/* Listing detail page. Variables: $id, $listing, $user, $isOwner, $isAdmin, $isAvailable, $canContact, $images, $courses, $related, $relatedFavoriteIds, $isFavorite, $favoriteCount, $hasReported, $mailto, $phone, $telLink, $conversationId */
+/* Listing detail page. Variables: $id, $listing, $user, $isOwner, $isAdmin, $isAvailable, $canContact, $images, $courses, $related, $relatedFavoriteIds, $isFavorite, $favoriteCount, $hasReported, $reportReasons, $mailto, $phone, $telLink, $conversationId */
 
 ?>
 <main id="main" class="container pb-5">
@@ -186,7 +186,7 @@
                 <p class="text-muted small">Reports are private. An administrator reviews every report. Listings reported by three different students are hidden until reviewed.</p>
                 <fieldset class="mb-3">
                     <legend class="form-label">What is wrong?</legend>
-                    <?php foreach (['Looks like a scam or fake item', 'Prohibited or unsafe item', 'Wrong category or misleading information', 'Offensive or inappropriate content'] as $i => $reason) : ?>
+                    <?php foreach ($reportReasons as $i => $reason) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="radio" name="reason_choice" id="reason<?= $i ?>" value="<?= e($reason) ?>">
                             <label class="form-check-label" for="reason<?= $i ?>"><?= e($reason) ?></label>

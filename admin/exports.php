@@ -9,7 +9,7 @@ $pdo = Database::connection();
 $counts = [
     'users'    => (new User($pdo))->count(),
     'listings' => (new Listing($pdo))->countByStatus()['total'],
-    'reports'  => (int) $pdo->query('SELECT COUNT(*) FROM reports')->fetchColumn(),
+    'reports'  => (new Report($pdo))->count(),
 ];
 $icons = ['users' => 'people', 'listings' => 'grid', 'reports' => 'flag'];
 

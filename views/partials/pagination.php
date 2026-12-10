@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Pagination links. Expects: $page, $pages, $baseQuery (array), $pagePath (e.g. 'browse.php')
+ * Pagination links. Variables: $page, $pages, $baseQuery (array), $pagePath (e.g. 'browse.php')
  * Links work without JavaScript; browse.js intercepts them for AJAX.
  */
 

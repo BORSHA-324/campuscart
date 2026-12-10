@@ -1,8 +1,8 @@
 <?php
 
 /*
- * Conversation list for messages.php and api/conversations.php.
- * Expects: $conversationList (Conversation::listForUser), $activeId (?int), $viewerId (int)
+ * Conversation list for messages.php and api/conversations.php (MessageController).
+ * Variables: $conversationList (Conversation::listForUser), $activeId (?int), $viewerId (int)
  * Every value is escaped with e().
  */
 

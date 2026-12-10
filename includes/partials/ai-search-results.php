@@ -40,9 +40,11 @@ $pagePath = 'ai-search.php';
         <?php endforeach; ?>
     </div>
     <?php
-    $page = $result['page'];
-    $pages = $result['pages'];
-    $baseQuery = ['q' => $query];
-    require __DIR__ . '/pagination.php';
+    View::render('partials/pagination', [
+        'page'      => $result['page'],
+        'pages'     => $result['pages'],
+        'baseQuery' => ['q' => $query],
+        'pagePath'  => $pagePath,
+    ]);
     ?>
 <?php endif; ?>

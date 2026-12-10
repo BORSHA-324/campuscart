@@ -14,6 +14,13 @@ class Report
 {
     public const AUTO_HIDE_THRESHOLD = 3;
     public const STATUSES = ['pending', 'reviewed', 'dismissed'];
+    /** Ready-made reasons offered in the report pop-up (students can also write their own). */
+    public const REASONS = [
+        'Looks like a scam or fake item',
+        'Prohibited or unsafe item',
+        'Wrong category or misleading information',
+        'Offensive or inappropriate content',
+    ];
 
     public function __construct(private PDO $pdo)
     {
@@ -98,6 +105,12 @@ class Report
         $stmt = $this->pdo->prepare('SELECT 1 FROM reports WHERE listing_id = :listing AND reporter_id = :user');
         $stmt->execute(['listing' => $listingId, 'user' => $userId]);
         return $stmt->fetchColumn() !== false;
+    }
+
+    /** All reports, any status (admin exports page). */
+    public function count(): int
+    {
+        return (int) $this->pdo->query('SELECT COUNT(*) FROM reports')->fetchColumn();
     }
 
     public function countPending(): int

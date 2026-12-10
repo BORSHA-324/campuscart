@@ -35,6 +35,29 @@ final class ReportTest extends IntegrationTestCase
         $this->assertValidationError('listing', fn () => $this->reports->create($id, $reporter, 'Reporting again'));
     }
 
+    public function testCountIncludesReportsOfEveryStatus(): void
+    {
+        $before = $this->reports->count();
+        $id = $this->createListing();
+        $this->reports->create($id, $this->createUser(), 'Price looks wrong');
+        $this->reports->closePendingForListing($id, 'dismissed');
+        $this->reports->create($id, $this->createUser(), 'Looks like a scam');
+
+        $this->assertSame($before + 2, $this->reports->count());
+        $this->assertSame((int) $this->pdo->query('SELECT COUNT(*) FROM reports')->fetchColumn(), $this->reports->count());
+    }
+
+    public function testReadyMadeReasonsAreValidReasons(): void
+    {
+        // One listing per reason: three reports would already hide a listing.
+        foreach (Report::REASONS as $reason) {
+            $this->assertSame($reason, Report::cleanReason($reason));
+            $id = $this->createListing();
+            $this->reports->create($id, $this->createUser(), $reason);
+            $this->assertSame($reason, $this->reports->getForListing($id)[0]['reason']);
+        }
+    }
+
     public function testMissingListingAndShortReasonAreRejected(): void
     {
         $reporter = $this->createUser();
