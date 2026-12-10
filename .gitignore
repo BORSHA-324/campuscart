@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.production.example
 # Google Cloud downloads (OAuth client secret, service-account keys) and private keys
 client_secret*.json
 credentials*.json

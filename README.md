@@ -82,6 +82,13 @@ Open <http://localhost:8080>. The schema is imported automatically the first tim
 the `db_data` and `uploads` volumes. Stop with `docker compose down`, or delete all data with
 `docker compose down -v`. _(The Docker setup has not been tested yet.)_
 
+## Deploy to a public website
+
+CampusCart runs on budget shared hosting with LiteSpeed or Apache, PHP 8.2+ and MySQL (GitHub Pages
+cannot run PHP). Step-by-step guide, production `.env`, database import, Google and Gemini setup and the
+security checklist: [docs/deployment.md](docs/deployment.md). Production settings template:
+`.env.production.example`.
+
 ## Tests and quality checks
 
 Apache and MySQL must be running.

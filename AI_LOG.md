@@ -862,3 +862,51 @@ sign-in here) is drawn by Google and could not be tested without a real account.
 
 **My modifications:** _(fill in what you change)_
 
+## Entry 18 — Deployment guide for shared hosting
+
+**Date:** 2026-12-10
+
+**Prompt used (summary):** "Audit CampusCart for deployment, recommend hosting for a student budget,
+then prepare it for budget shared hosting (LiteSpeed/Apache, PHP 8.2+, MySQL, SSH, Composer, Git,
+phpMyAdmin, HTTPS): write docs/deployment.md and .env.production.example with placeholders, document
+the database import, Composer, Google Sign-In and Gemini in production, the first administrator, folder
+permissions, PHP settings and a security checklist. Do not deploy, commit, push or change code yet."
+
+**Decisions made by me:**
+
+- **Database import on shared hosting:** `sql/schema.sql` starts with `CREATE DATABASE campuscart` and
+  `USE campuscart`, which shared hosts refuse (prefixed database names). Instead of changing the schema
+  (it is also used for XAMPP, Docker and CI), the guide strips those 4 lines with
+  `sed -e '/^CREATE DATABASE/,/;/d' -e '/^USE campuscart;/d'`. I checked the output: exactly those 4
+  lines removed, 10 tables and both seed inserts kept. It was not run against a real database.
+- **`sql/sample_data.sql` must not be imported** (unusable password hashes, courses clash with the schema).
+- **First admin** must register with email and password, because Google sign-in refuses administrators.
+- **`.gitignore`:** `.env.*` would have hidden `.env.production.example`; added `!.env.production.example`
+  (`.env` stays ignored).
+- The proposed hardening (error log file, HSTS, HTTPS redirect) and a privacy page were **not**
+  implemented; the guide uses the hosting panel's "Force HTTPS" and PHP error log meanwhile.
+
+**Files:** new `docs/deployment.md`, new `.env.production.example`; `.gitignore` (one line), `README.md`
+(Deploy section).
+
+**My modifications:** _(fill in what you change)_
+
+### Follow-up 2026-12-10 — HTTPS hardening (approved)
+
+**Prompt used (summary):** "Approve production error logging, HSTS over HTTPS only and the HTTP-to-HTTPS
+redirect (not on localhost/127.0.0.1). Do not blindly trust HTTP_X_FORWARDED_PROTO: use reliable HTTPS
+detection for Apache/LiteSpeed shared hosting and document any hosting-specific setup."
+
+**Decisions made by me:**
+
+- On LiteSpeed/Apache shared hosting the web server ends TLS itself and sets `HTTPS=on`; clients
+  cannot change it. New `core/Https.php` trusts `HTTPS`/`REQUEST_SCHEME`, and believes
+  `X-Forwarded-Proto` only from addresses in the new optional `TRUSTED_PROXIES` setting (empty = never).
+- This also fixed an existing weakness: `Auth` trusted `X-Forwarded-Proto` from anyone for the
+  `Secure` cookie flag. It now uses `Https::isCurrentRequest()`.
+- `.htaccess` redirect checks only `%{HTTPS}` (no client header) and skips `localhost`/`127.0.0.1`.
+- HSTS `max-age=31536000` without `includeSubDomains`; errors go to `storage/logs/php-errors.log`
+  only when `APP_DEBUG=false` and not on the command line.
+- New `tests/Unit/HttpsTest.php`; `TRUSTED_PROXIES=` added (empty) to both example env files.
+
+**My modifications:** _(fill in what you change)_
