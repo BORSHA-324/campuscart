@@ -14,7 +14,7 @@ $query = mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 200);
 $page = int_param($_GET, 'page') ?? 1;
 $loggedIn = Auth::check();
 
-$controller = new AIController($pdo, AIService::fromEnv(), RateLimiter::default(), $loggedIn ? 'user:' . Auth::id() : 'ip:' . client_ip());
+$controller = new AIAssistant($pdo, AIService::fromEnv(), RateLimiter::default(), $loggedIn ? 'user:' . Auth::id() : 'ip:' . client_ip());
 try {
     $outcome = $controller->searchListings($query, $page);
 } catch (ValidationException $e) {

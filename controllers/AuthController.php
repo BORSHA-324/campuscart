@@ -3,103 +3,83 @@
 declare(strict_types=1);
 
 /**
- * Handles registration, login and logout requests.
- * Pages call these methods with the submitted form data; the controller
- * applies rate limits, talks to the User model and manages the session.
+ * Login, sign-up and logout requests (login.php, signup.php, logout.php).
+ * The rules (rate limits, password checks, session handling) live in AuthService.
  */
-class AuthController
+final class AuthController extends Controller
 {
-    // Failed logins: 5 per email+IP and 30 per IP in 15 minutes.
-    private const LOGIN_WINDOW = 900;
-    private const LOGIN_MAX_PER_ACCOUNT = 5;
-    private const LOGIN_MAX_PER_IP = 30;
-    // New accounts: 10 per IP per hour.
-    private const REGISTER_WINDOW = 3600;
-    private const REGISTER_MAX_PER_IP = 10;
-
-    private User $users;
-
-    public function __construct(private PDO $pdo, private RateLimiter $limiter, private string $ip)
+    /** login.php: shows the form (GET) or logs the user in (POST). */
+    public function login(): void
     {
-        $this->users = new User($pdo);
-    }
-
-    /** Creates the account and logs the new user in. Returns the user. */
-    public function register(array $input): array
-    {
-        if (!$this->limiter->allows('register:' . $this->ip, self::REGISTER_MAX_PER_IP, self::REGISTER_WINDOW)) {
-            throw new ValidationException(['form' => 'Too many accounts were created from your network. Please try again later.']);
+        $next = safe_next($_GET['next'] ?? $_POST['next'] ?? null);
+        if (Auth::check()) {
+            $this->redirect($next);
         }
 
-        $password = (string) ($input['password'] ?? '');
-        $confirm = (string) ($input['password_confirm'] ?? '');
-        if ($password !== $confirm) {
-            // Run the other checks too, so all errors are shown together.
+        $errors = [];
+        $email = '';
+        if ($this->isPost()) {
+            $this->requireCsrf();
+            $email = (string) ($_POST['email'] ?? '');
             try {
-                $this->validateOnly($input);
+                $user = $this->service()->login($_POST);
+                Flash::set('success', 'Welcome back, ' . $user['name'] . '!');
+                $this->redirect($next);
             } catch (ValidationException $e) {
-                throw new ValidationException($e->getErrors() + ['password_confirm' => 'The passwords do not match.']);
+                $errors = $e->getErrors();
             }
-            throw new ValidationException(['password_confirm' => 'The passwords do not match.']);
         }
 
-        $id = $this->users->register((string) ($input['name'] ?? ''), (string) ($input['email'] ?? ''), $password);
-        $this->limiter->hit('register:' . $this->ip, self::REGISTER_WINDOW);
-
-        $user = $this->users->findById($id);
-        Auth::login($user);
-        return $user;
+        $this->page('auth/login', ['errors' => $errors, 'email' => $email, 'next' => $next], [
+            'pageTitle'       => 'Log in',
+            'pageDescription' => 'Log in to CampusCart to sell items, save favorites and contact sellers.',
+        ]);
     }
 
-    /** Logs in or throws ValidationException with a generic message. */
-    public function login(array $input): array
+    /** signup.php: shows the form (GET) or creates the account (POST). */
+    public function signup(): void
     {
-        $email = UserValidator::normaliseEmail((string) ($input['email'] ?? ''));
-        $password = (string) ($input['password'] ?? '');
-        $accountKey = 'login:' . $email . '|' . $this->ip;
-        $ipKey = 'login-ip:' . $this->ip;
-
-        if (
-            !$this->limiter->allows($accountKey, self::LOGIN_MAX_PER_ACCOUNT, self::LOGIN_WINDOW)
-            || !$this->limiter->allows($ipKey, self::LOGIN_MAX_PER_IP, self::LOGIN_WINDOW)
-        ) {
-            $minutes = (int) ceil($this->limiter->retryAfter($accountKey, self::LOGIN_WINDOW) / 60);
-            throw new ValidationException([
-                'form' => 'Too many failed login attempts. Please wait ' . max(1, $minutes) . ' minute(s) and try again.',
-            ]);
+        if (Auth::check()) {
+            $this->redirect('index.php');
         }
 
-        if ($email === '' || $password === '') {
-            throw new ValidationException(['form' => 'Please enter your email and password.']);
+        $errors = [];
+        $values = ['name' => '', 'email' => ''];
+        if ($this->isPost()) {
+            $this->requireCsrf();
+            $values = ['name' => (string) ($_POST['name'] ?? ''), 'email' => (string) ($_POST['email'] ?? '')];
+            try {
+                $user = $this->service()->register($_POST);
+                Flash::set('success', 'Welcome to CampusCart, ' . $user['name'] . '! Your account is ready.');
+                $this->redirect('index.php');
+            } catch (ValidationException $e) {
+                $errors = $e->getErrors();
+            }
         }
 
-        $user = $this->users->authenticate($email, $password);
-        if ($user === null) {
-            $this->limiter->hit($accountKey, self::LOGIN_WINDOW);
-            $this->limiter->hit($ipKey, self::LOGIN_WINDOW);
-            // Same message for unknown email and wrong password: do not reveal which accounts exist.
-            throw new ValidationException(['form' => 'Incorrect email or password.']);
-        }
-
-        $this->limiter->clear($accountKey);
-        Auth::login($user);
-        return $user;
+        $this->page('auth/signup', ['errors' => $errors, 'values' => $values], [
+            'pageTitle'       => 'Create an account',
+            'pageDescription' => 'Create a free CampusCart account to buy and sell second-hand study essentials.',
+        ]);
     }
 
+    /** logout.php: POST with a CSRF token only, so another site cannot log users out with a link. */
     public function logout(): void
     {
-        Auth::logout();
+        if (!$this->isPost()) {
+            $this->redirect('index.php');
+        }
+        $this->requireCsrf();
+
+        $this->service()->logout();
+
+        Auth::startSession(); // fresh session so the message below can be shown
+        Flash::set('info', 'You have been logged out.');
+        $this->redirect('index.php');
     }
 
-    private function validateOnly(array $input): void
+    private function service(): AuthService
     {
-        $errors = UserValidator::registration(
-            (string) ($input['name'] ?? ''),
-            (string) ($input['email'] ?? ''),
-            (string) ($input['password'] ?? '')
-        );
-        if ($errors) {
-            throw new ValidationException($errors);
-        }
+        return new AuthService(Database::connection(), RateLimiter::default(), client_ip());
     }
 }

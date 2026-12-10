@@ -13,7 +13,7 @@ require __DIR__ . '/../includes/api.php';
 api_require_post();
 $user = api_require_login();
 
-$controller = new AIController(Database::connection(), AIService::fromEnv(), RateLimiter::default(), 'user:' . $user['id']);
+$controller = new AIAssistant(Database::connection(), AIService::fromEnv(), RateLimiter::default(), 'user:' . $user['id']);
 try {
     $description = $controller->generateDescription(api_input());
 } catch (ValidationException $e) {

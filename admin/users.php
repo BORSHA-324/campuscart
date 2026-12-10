@@ -9,7 +9,7 @@ $pdo = Database::connection();
 
 if (is_post()) {
     require_csrf();
-    $controller = new AdminController($pdo, ImageUploader::default());
+    $controller = new Moderation($pdo, ImageUploader::default());
     $userId = int_param($_POST, 'user_id') ?? 0;
     try {
         switch ($_POST['action'] ?? '') {
@@ -42,7 +42,7 @@ if ($q !== '') {
 
 $pageTitle = 'Users';
 $adminPage = 'users';
-require __DIR__ . '/../includes/admin-header.php';
+require __DIR__ . '/../views/layouts/admin-header.php';
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
     <div><h1 class="h3 mb-1">Users</h1><p class="text-muted mb-0"><?= count($users) ?> account<?= count($users) === 1 ? '' : 's' ?></p></div>
@@ -97,4 +97,4 @@ require __DIR__ . '/../includes/admin-header.php';
         </table>
     </div>
 </div>
-<?php require __DIR__ . '/../includes/admin-footer.php'; ?>
+<?php require __DIR__ . '/../views/layouts/admin-footer.php'; ?>

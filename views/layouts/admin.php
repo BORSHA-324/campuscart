@@ -1,14 +1,12 @@
 <?php
 
 /*
- * Admin layout header with sidebar. Pages set $pageTitle and $adminPage.
- * Every admin page calls Auth::requireAdmin() BEFORE including this file.
+ * Admin layout with sidebar. Rendered by Layout::renderAdmin(), which supplies:
+ *   $pageTitle, $adminPage, $pageScripts, $flashes, $adminUser, $pendingReports,
+ *   $content (the page's HTML)
+ * Every admin controller checks the admin role BEFORE rendering.
  */
 
-$pageTitle = ($pageTitle ?? 'Admin') . ' · CampusCart Admin';
-$adminPage ??= '';
-$adminUser = Auth::user();
-$pendingReports = (new Report(Database::connection()))->countPending();
 $nav = [
     'dashboard'  => ['Dashboard', 'speedometer2', 'admin/dashboard.php'],
     'users'      => ['Users', 'people', 'admin/users.php'],
@@ -79,10 +77,37 @@ $nav = [
             </div>
         </header>
         <div class="toast-container position-fixed top-0 end-0 p-3" id="toastArea" aria-live="polite" aria-atomic="true">
-            <?php foreach (Flash::pull() as $flash) : ?>
+            <?php foreach ($flashes as $flash) : ?>
                 <div class="toast app-toast toast-<?= e($flash['type']) ?>" role="status" data-flash="1">
                     <div class="d-flex"><div class="toast-body"><?= e($flash['message']) ?></div><button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div>
                 </div>
             <?php endforeach; ?>
         </div>
         <main id="main" class="admin-content">
+<?= $content ?>
+        </main>
+    </div>
+</div>
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0 pb-0">
+                <h2 class="modal-title h5" id="confirmModalTitle">Are you sure?</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-muted" data-confirm-message></div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" data-confirm-ok data-testid="confirm-ok">Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="<?= e(asset('vendor/bootstrap/bootstrap.bundle.min.js')) ?>"></script>
+<script src="<?= e(asset('js/app.js')) ?>"></script>
+<?php foreach ($pageScripts as $script) : ?>
+    <script src="<?= e(asset($script)) ?>"></script>
+<?php endforeach; ?>
+<script src="<?= e(asset('js/admin.js')) ?>"></script>
+</body>
+</html>

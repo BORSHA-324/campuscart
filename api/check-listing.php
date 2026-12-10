@@ -17,7 +17,7 @@ if ($listingId === null) {
     json_error('Invalid request.', 422);
 }
 
-$controller = new AIController(Database::connection(), AIService::fromEnv(), RateLimiter::default(), 'user:' . $admin['id']);
+$controller = new AIAssistant(Database::connection(), AIService::fromEnv(), RateLimiter::default(), 'user:' . $admin['id']);
 try {
     $check = $controller->checkListing($listingId);
 } catch (ValidationException $e) {

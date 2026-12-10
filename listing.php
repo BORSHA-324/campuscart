@@ -46,7 +46,7 @@ $conversationId = ($user !== null && !$isOwner) ? (new Conversation($pdo))->find
 $pageTitle = $listing['title'];
 $pageDescription = mb_strimwidth(preg_replace('/\s+/', ' ', $listing['description']), 0, 155, '…');
 $pageScripts = ['listing.js'];
-require __DIR__ . '/includes/header.php';
+require __DIR__ . '/views/layouts/header.php';
 ?>
 <main id="main" class="container pb-5">
     <nav aria-label="breadcrumb" class="pt-4">
@@ -252,4 +252,4 @@ require __DIR__ . '/includes/header.php';
     </div>
 </div>
 <?php endif; ?>
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/views/layouts/footer.php'; ?>

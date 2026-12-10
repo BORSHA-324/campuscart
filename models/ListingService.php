@@ -10,7 +10,7 @@ declare(strict_types=1);
  * If anything fails, the transaction is rolled back and any photo files that
  * were already saved are deleted again, so no half-created listing remains.
  */
-class ListingController
+class ListingService
 {
     private Listing $listings;
     private Course $courses;

@@ -10,7 +10,7 @@ Options -Indexes
     RewriteRule (^|/)\. - [F,L]
 
     # Block internal folders that must never be opened in a browser
-    # (core, models and views are the MVC folders; models/views are filled in later phases)
+    # (core, models, views and controllers are the MVC folders; classes is the old, now empty name)
     RewriteRule ^(config|core|models|views|classes|controllers|includes|sql|tests|vendor|docs|storage|scripts|node_modules|playwright-report|test-results)(/|$) - [F,L]
 
     # Block project metadata files

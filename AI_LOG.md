@@ -655,3 +655,53 @@ listing cards 5 hours off.
 | Switching between chats            | Both entries kept their own correct time                                                                                                        |
 | Page snapshots                     | Only expected changes: the fixed 15 Jan test chat now shows "15 Jan"; message ISO times `+06:00` instead of `+01:00`                            |
 | Test data                          | 0 test users left                                                                                                                               |
+
+## Entry 15 — MVC Phase 1: classes into `core/` and `models/`, layouts into `views/layouts/`
+
+**Date:** 2026-12-03
+
+**Prompt used (summary):** "Start MVC Phase 1: move the classes into `models/` and `core/`, the
+layouts into `views/layouts/`, move the business logic of the old controllers into model/service
+classes as in the approved plan, update autoloading and require paths. Keep URLs, database, UI,
+CSS/JS, auth, CSRF and validation unchanged. Run all five tools before and after. Commit Phase 1
+separately, do not push, and do not start Phase 2."
+
+**Decision made by me:** follow the approved plan: Phase 1 only moves files. The five old
+"controllers" were not request handlers but business rules, so they become model services with
+new names. Their code is unchanged. The project keeps plain class names without PHP namespaces
+(as before), so "updating namespaces" meant updating the autoloader's folder list.
+
+**Changed by AI:**
+
+- `classes/Database, Env, Auth, Csrf, Flash, RateLimiter` → `core/` (with `View` and `Controller`).
+- All other `classes/*.php` → `models/` (User, Listing, Category, Course, Favorite, Report,
+  Conversation, the validators, ImageUploader, SearchFilters, AIService, AIException, Exporter,
+  ValidationException). `classes/` no longer exists.
+- Old controllers → `models/`, renamed: `AuthController` → `AuthService`, `ListingController` →
+  `ListingService`, `ProfileController` → `ProfileService`, `AIController` → `AIAssistant`,
+  `AdminController` → `Moderation` (user, listing and report decisions) plus a new `DashboardStats`
+  (the former `dashboardStats()` method, now `collect()`, same code). `controllers/` is empty and
+  will hold the real request handlers from Phase 2.
+- `includes/header, navbar, footer, admin-header, admin-footer.php` → `views/layouts/`. Partials
+  stay in `includes/partials/` until their feature phase.
+- `includes/bootstrap.php`: the autoloader searches `core/`, `models/`, `controllers/`.
+- Pages, admin pages, API files, `includes/functions.php`, tests: new class names and layout paths.
+  `tests/Integration/ControllersTest.php` → `ServicesTest.php`.
+- `phpunit.xml` (source folders), `.htaccess` (comment only; the folders were already blocked),
+  `README.md` (structure, security note).
+- Not changed: URLs, database, HTML output, CSS, JavaScript, any rule inside a method.
+
+**My modifications:** _(fill in what you change)_
+
+### Verification (2026-12-03)
+
+| Check                        | Before Phase 1             | After Phase 1                                      |
+| ---------------------------- | -------------------------- | -------------------------------------------------- |
+| PHPUnit                      | 292 tests / 698 assertions | 292 tests / 698 assertions                         |
+| Playwright                   | 30 passed                  | 30 passed                                          |
+| PHPCS / ESLint / Prettier    | 0 errors                   | 0 errors                                           |
+| Page snapshots (49 pages)    | saved as `phase1-before`   | all 49 identical                                   |
+| `php -l` on every PHP file   | –                          | no syntax errors                                   |
+| URLs (curl)                  | –                          | pages 200, admin redirects guests (303), as before |
+| `core/`, `models/`, `views/` | –                          | 403 over HTTP                                      |
+| Test data                    | 0 test users left          | 0 test users left                                  |

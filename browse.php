@@ -22,7 +22,7 @@ $pagePath = 'browse.php';
 $pageTitle = $activeCategory ? $activeCategory['name'] : ($filters->q !== '' ? 'Search: ' . $filters->q : 'Browse products');
 $pageDescription = 'Browse second-hand textbooks, notes, calculators, electronics and more from students on CampusCart.';
 $pageScripts = ['browse.js'];
-require __DIR__ . '/includes/header.php';
+require __DIR__ . '/views/layouts/header.php';
 ?>
 <main id="main" class="container pb-5">
     <div class="page-header">
@@ -117,4 +117,4 @@ require __DIR__ . '/includes/header.php';
         </div>
     </div>
 </main>
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/views/layouts/footer.php'; ?>

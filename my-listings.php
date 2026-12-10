@@ -16,7 +16,7 @@ foreach (Listing::STATUSES as $s) {
 $shown = $tab === 'all' ? $all : array_values(array_filter($all, fn ($l) => $l['status'] === $tab));
 
 $pageTitle = 'My listings';
-require __DIR__ . '/includes/header.php';
+require __DIR__ . '/views/layouts/header.php';
 ?>
 <main id="main" class="container pb-5">
     <div class="page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
@@ -85,4 +85,4 @@ require __DIR__ . '/includes/header.php';
         </div>
     <?php endif; ?>
 </main>
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/views/layouts/footer.php'; ?>

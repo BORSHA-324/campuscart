@@ -13,7 +13,7 @@ $page = int_param($_GET, 'page') ?? 1;
 
 if (is_post()) {
     require_csrf();
-    $controller = new AdminController($pdo, ImageUploader::default());
+    $controller = new Moderation($pdo, ImageUploader::default());
     $listingId = int_param($_POST, 'listing_id') ?? 0;
     try {
         $action = (string) ($_POST['action'] ?? '');
@@ -35,7 +35,7 @@ $aiEnabled = AIService::fromEnv()->isConfigured();
 
 $pageTitle = 'Listings';
 $adminPage = 'listings';
-require __DIR__ . '/../includes/admin-header.php';
+require __DIR__ . '/../views/layouts/admin-header.php';
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
     <div><h1 class="h3 mb-1">Listings</h1><p class="text-muted mb-0"><?= number_format($result['total']) ?> listing<?= $result['total'] === 1 ? '' : 's' ?></p></div>
@@ -117,4 +117,4 @@ $pages = $result['pages'];
 $baseQuery = array_filter(['status' => $status, 'q' => $q]);
 $pagePath = 'admin/listings.php';
 require __DIR__ . '/../includes/partials/pagination.php';
-require __DIR__ . '/../includes/admin-footer.php';
+require __DIR__ . '/../views/layouts/admin-footer.php';

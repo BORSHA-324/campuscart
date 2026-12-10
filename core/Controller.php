@@ -36,6 +36,24 @@ abstract class Controller
         View::render($template, $data);
     }
 
+    /**
+     * Shows a full main-site page: the template from views/ inside layouts/main.
+     * $page holds the layout settings (pageTitle, pageDescription, pageScripts, bodyClass).
+     */
+    protected function page(string $template, array $data = [], array $page = [], int $status = 200): void
+    {
+        if ($status !== 200) {
+            http_response_code($status);
+        }
+        Layout::renderSite(View::fetch($template, $data), $page);
+    }
+
+    /** Shows a full admin page: the template inside layouts/admin ($page: pageTitle, adminPage, pageScripts). */
+    protected function adminPage(string $template, array $data = [], array $page = []): void
+    {
+        Layout::renderAdmin(View::fetch($template, $data), $page);
+    }
+
     /** 303 redirect inside the site, e.g. redirect('listing.php', ['id' => 5]). */
     protected function redirect(string $path, array $query = []): never
     {

@@ -17,7 +17,7 @@ $user = Auth::requireLogin();
 
 $listingId = int_param($_POST, 'listing_id') ?? 0;
 $action = (string) ($_POST['action'] ?? '');
-$controller = new ListingController(Database::connection(), ImageUploader::default());
+$controller = new ListingService(Database::connection(), ImageUploader::default());
 
 try {
     match ($action) {

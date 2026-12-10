@@ -27,7 +27,7 @@ $conversationList = $conversations->listForUser($viewerId);
 
 $pageTitle = $chat ? 'Chat with ' . $chat['other_name'] : 'Messages';
 $pageScripts = ['messages.js'];
-require __DIR__ . '/includes/header.php';
+require __DIR__ . '/views/layouts/header.php';
 ?>
 <main id="main" class="container pb-5">
     <div class="page-header">
@@ -97,4 +97,4 @@ require __DIR__ . '/includes/header.php';
         </section>
     </div>
 </main>
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/views/layouts/footer.php'; ?>

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * AI search outcome. Expects: $outcome (from AIController::searchListings),
+ * AI search outcome. Expects: $outcome (from AIAssistant::searchListings),
  * $query, $favoriteIds (optional), $loggedIn
  */
 

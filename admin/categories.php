@@ -40,7 +40,7 @@ $categories = $categoryModel->getAllWithCounts();
 
 $pageTitle = 'Categories';
 $adminPage = 'categories';
-require __DIR__ . '/../includes/admin-header.php';
+require __DIR__ . '/../views/layouts/admin-header.php';
 ?>
 <h1 class="h3 mb-1">Categories</h1>
 <p class="text-muted">A category that still has listings cannot be deleted; move or remove its listings first.</p>
@@ -110,4 +110,4 @@ require __DIR__ . '/../includes/admin-header.php';
         </div>
     </div>
 </div>
-<?php require __DIR__ . '/../includes/admin-footer.php'; ?>
+<?php require __DIR__ . '/../views/layouts/admin-footer.php'; ?>

@@ -2,30 +2,60 @@
 
 declare(strict_types=1);
 
-/** Profile changes for the logged-in user: name and password. */
-class ProfileController
+/**
+ * profile.php: the logged-in user's profile, with two forms (change name, change password).
+ * The rules live in ProfileService; the page data comes from the Listing and Favorite models.
+ */
+final class ProfileController extends Controller
 {
-    private User $users;
-
-    public function __construct(PDO $pdo)
+    public function index(): void
     {
-        $this->users = new User($pdo);
-    }
+        $user = $this->requireLogin();
+        $pdo = Database::connection();
+        $nameErrors = [];
+        $passwordErrors = [];
 
-    public function updateName(int $userId, array $input): void
-    {
-        $this->users->updateName($userId, (string) ($input['name'] ?? ''));
-    }
-
-    public function changePassword(int $userId, array $input): void
-    {
-        $new = (string) ($input['new_password'] ?? '');
-        if ($new !== (string) ($input['new_password_confirm'] ?? '')) {
-            throw new ValidationException(['new_password_confirm' => 'The new passwords do not match.']);
+        if ($this->isPost()) {
+            $this->requireCsrf();
+            $form = $_POST['form'] ?? '';
+            try {
+                if ($form === 'name') {
+                    $this->updateName($pdo, $user);
+                } elseif ($form === 'password') {
+                    $this->changePassword($pdo, $user);
+                }
+                $this->redirect('profile.php');
+            } catch (ValidationException $e) {
+                if ($form === 'name') {
+                    $nameErrors = $e->getErrors();
+                } else {
+                    $passwordErrors = $e->getErrors();
+                }
+            }
         }
-        $this->users->changePassword($userId, (string) ($input['current_password'] ?? ''), $new);
-        // A new session id after a password change logs out anyone who stole the old one.
-        session_regenerate_id(true);
-        Csrf::regenerate();
+
+        $myListings = (new Listing($pdo))->getBySeller((int) $user['id']);
+
+        $this->page('account/profile', [
+            'user'           => $user,
+            'nameValue'      => $_POST['name'] ?? $user['name'],
+            'nameErrors'     => $nameErrors,
+            'passwordErrors' => $passwordErrors,
+            'statusCounts'   => array_count_values(array_column($myListings, 'status')),
+            'favoriteCount'  => count((new Favorite($pdo))->getForUser((int) $user['id'])),
+            'recentListings' => array_slice($myListings, 0, 5),
+        ], ['pageTitle' => 'Your profile']);
+    }
+
+    private function updateName(PDO $pdo, array $user): void
+    {
+        (new ProfileService($pdo))->updateName((int) $user['id'], $_POST);
+        Flash::set('success', 'Your name was updated.');
+    }
+
+    private function changePassword(PDO $pdo, array $user): void
+    {
+        (new ProfileService($pdo))->changePassword((int) $user['id'], $_POST);
+        Flash::set('success', 'Your password was changed.');
     }
 }

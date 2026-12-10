@@ -17,13 +17,14 @@ if (is_file(APP_ROOT . '/vendor/autoload.php')) {
     require_once APP_ROOT . '/vendor/autoload.php';
 }
 
-// Load core/ClassName.php (MVC base classes), classes/ClassName.php or
-// controllers/ClassName.php the first time a class is used.
+// Load a class the first time it is used, from core/ClassName.php (framework parts:
+// Database, Auth, View, Controller, ...), models/ClassName.php (data and business rules)
+// or controllers/ClassName.php (request handlers, added from MVC Phase 2 on).
 spl_autoload_register(function (string $class): void {
     if (!preg_match('/^[A-Za-z][A-Za-z0-9]*$/', $class)) {
         return; // only plain class names, never paths
     }
-    foreach (['core', 'classes', 'controllers'] as $folder) {
+    foreach (['core', 'models', 'controllers'] as $folder) {
         $file = APP_ROOT . '/' . $folder . '/' . $class . '.php';
         if (is_file($file)) {
             require $file;

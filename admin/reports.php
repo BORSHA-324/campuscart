@@ -12,7 +12,7 @@ $filter = in_array($_GET['status'] ?? '', Report::STATUSES, true) ? $_GET['statu
 
 if (is_post()) {
     require_csrf();
-    $controller = new AdminController($pdo, ImageUploader::default());
+    $controller = new Moderation($pdo, ImageUploader::default());
     try {
         if (isset($_POST['decision'])) {
             $message = $controller->resolveListing(int_param($_POST, 'listing_id') ?? 0, (string) $_POST['decision']);
@@ -33,7 +33,7 @@ $aiEnabled = AIService::fromEnv()->isConfigured();
 
 $pageTitle = 'Reports';
 $adminPage = 'reports';
-require __DIR__ . '/../includes/admin-header.php';
+require __DIR__ . '/../views/layouts/admin-header.php';
 ?>
 <h1 class="h3 mb-1">Reports and moderation</h1>
 <p class="text-muted">Listings reported by three different students are hidden automatically. You make the final decision; sellers are never banned automatically.</p>
@@ -122,4 +122,4 @@ require __DIR__ . '/../includes/admin-header.php';
         </div>
     </div>
 </section>
-<?php require __DIR__ . '/../includes/admin-footer.php'; ?>
+<?php require __DIR__ . '/../views/layouts/admin-footer.php'; ?>
